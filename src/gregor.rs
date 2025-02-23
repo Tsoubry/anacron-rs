@@ -1,0 +1,126 @@
+use chrono::{Datelike, Local};
+
+const DAYS_IN_MONTH: [i32; 12] = [
+    31, // Jan
+    28, // Feb (non-leap)
+    31, // Mar
+    30, // Apr
+    31, // May
+    30, // Jun
+    31, // Jul
+    31, // Aug
+    30, // Sep
+    31, // Oct
+    30, // Nov
+    31, // Dec
+];
+
+fn leap(year: i32) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
+    if !(1..=(i32::MAX / 366)).contains(&year) || !(1..=12).contains(&month) || day < 1 {
+        return -1;
+    }
+
+    let isleap = leap(year);
+    if month != 2 {
+        if day > DAYS_IN_MONTH[(month - 1) as usize] {
+            return -1;
+        }
+    } else if (isleap && day > 29) || (!isleap && day > 28) {
+        return -1;
+    }
+
+    let mut dn = (year - 1) * 365 + ((year - 1) / 4) - ((year - 1) / 100) + ((year - 1) / 400);
+
+    for i in 0..(month - 1) {
+        dn += DAYS_IN_MONTH[i as usize];
+    }
+
+    if month > 2 && isleap {
+        dn += 1;
+    }
+
+    dn + day
+}
+
+pub fn days_last_month() -> i32 {
+    let now = Local::now();
+    let year = now.year();
+    let month = now.month() as i32;
+
+    match month {
+        1 => DAYS_IN_MONTH[11],
+        3 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
+        _ => DAYS_IN_MONTH[(month - 2) as usize],
+    }
+}
+
+pub fn days_this_month() -> i32 {
+    let now = Local::now();
+    let year = now.year();
+    let month = now.month() as i32;
+
+    match month {
+        2 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
+        _ => DAYS_IN_MONTH[(month - 1) as usize],
+    }
+}
+
+pub fn days_last_year() -> i32 {
+    let now = Local::now();
+    let year = now.year();
+
+    if leap(year - 1) { 366 } else { 365 }
+}
+
+pub fn days_this_year() -> i32 {
+    let now = Local::now();
+    let year = now.year();
+
+    if leap(year) { 366 } else { 365 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_leap_year() {
+        assert!(leap(2024));
+        assert!(!leap(2023));
+        assert!(leap(2000));
+        assert!(!leap(1900));
+    }
+
+    #[test]
+    fn test_day_num() {
+        assert_eq!(day_num(2024, 1, 1), 738886);
+        assert_eq!(day_num(2024, 2, 29), 738945);
+        assert_eq!(day_num(2023, 2, 28), 738579);
+        assert_eq!(day_num(2023, 13, 1), -1);
+        assert_eq!(day_num(2023, 2, 30), -1);
+    }
+
+    #[test]
+    fn test_days_last_month() {
+        let _ = days_last_month(); // Ensures function runs without panic
+    }
+
+    #[test]
+    fn test_days_this_month() {
+        let _ = days_this_month(); // Ensures function runs without panic
+    }
+
+    #[test]
+    fn test_days_last_year() {
+        let _ = days_last_year(); // Ensures function runs without panic
+    }
+
+    #[test]
+    fn test_days_this_year() {
+        let _ = days_this_year(); // Ensures function runs without panic
+    }
+}
