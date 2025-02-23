@@ -14,7 +14,8 @@ pub fn init_logger(logfile: &Option<String>) {
 
     let file = fs::File::create(file_path).unwrap();
 
-    let _ = WriteLogger::init(LevelFilter::Info, Config::default(), file);
+    // TODO: levelfilter from env
+    let _ = WriteLogger::init(LevelFilter::Debug, Config::default(), file);
 }
 
 fn pick_log_dir(logfile: &Option<String>) -> Cow<str> {
