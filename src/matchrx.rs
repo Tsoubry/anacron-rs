@@ -1,11 +1,8 @@
-use regex::Regex;
 use std::error::Error;
 
-pub fn match_rx(
-    rx: &str,
-    string: &mut str,
-    n_sub: usize,
-) -> Result<Option<Vec<String>>, Box<dyn Error>> {
+use regex::Regex;
+
+pub fn match_rx(rx: &str, string: &mut str, n_sub: usize) -> Result<Option<Vec<String>>, Box<dyn Error>> {
     let re = Regex::new(rx)?;
 
     if let Some(captures) = re.captures(string) {
@@ -57,10 +54,7 @@ mod tests {
         let result = match_rx(regex_pattern, &mut test_string, 3);
         assert!(result.is_ok());
         let substrings = result.unwrap().unwrap();
-        assert_eq!(
-            substrings,
-            vec!["a".to_string(), "b".to_string(), "c".to_string()]
-        );
+        assert_eq!(substrings, vec!["a".to_string(), "b".to_string(), "c".to_string()]);
     }
 
     #[test]
