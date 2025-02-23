@@ -1,10 +1,10 @@
-use std::process::exit;
+use std::{
+    os::fd::RawFd,
+    process::exit,
+    sync::{Arc, Mutex},
+};
 
 use nix::libc::pid_t;
-use std::sync::{Arc, Mutex};
-
-use std::os::fd::RawFd;
-
 
 const FAILURE_EXIT: i32 = 1;
 const MAX_MSG: usize = 150;
@@ -32,11 +32,11 @@ struct EnvRec {
 /// Represents one job line from anacrontab
 #[derive(Debug)]
 struct JobRec {
-    period: i32,              // e.g. 7, 30, etc.
+    period: i32, // e.g. 7, 30, etc.
     named_period: NamedPeriod,
-    delay: i32,               // in minutes
-    ident: String,            // "daily", "testjob", etc.
-    command: String,          // shell command
+    delay: i32,      // in minutes
+    ident: String,   // "daily", "testjob", etc.
+    command: String, // shell command
     mailto: Option<String>,
     no_mail_output: bool,
 
