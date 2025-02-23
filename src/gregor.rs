@@ -1,4 +1,6 @@
-use chrono::{Datelike, Local};
+use chrono::{Datelike, Local, DateTime};
+
+use log::debug;
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -81,6 +83,12 @@ pub fn days_this_year() -> i32 {
     let year = now.year();
 
     if leap(year) { 366 } else { 365 }
+}
+
+pub fn record_start_date() {
+    let now: DateTime<Local> = Local::now();
+
+    debug!("Anacron started on {:04}-{:02}-{:02}", now.year(), now.month(), now.day());
 }
 
 #[cfg(test)]

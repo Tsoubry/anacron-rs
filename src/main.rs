@@ -11,7 +11,7 @@ use std::{
 
 use clap::Parser;
 use cli::Args;
-use log::info;
+use gregor::record_start_date;
 // use gregor::{day_num, days_last_month, days_last_year, days_this_month, days_this_year};
 // use matchrx::match_rx;
 use logging::init_logger;
@@ -41,5 +41,6 @@ fn main() {
         };
     };
 
-    info!("Hello");
+    record_start_date();
+    
 }
