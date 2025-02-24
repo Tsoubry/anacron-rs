@@ -1,9 +1,16 @@
 use std::{borrow::Cow, env, fs, path::Path};
 
 use nix::unistd::Uid;
-use simplelog::{Config, LevelFilter, WriteLogger};
+use simplelog::{Config, LevelFilter, SimpleLogger, WriteLogger};
 
-pub fn init_logger(logfile: &Option<String>) {
+// TODO: levelfilter from env
+const LEVELFILTER: LevelFilter = LevelFilter::Debug;
+
+pub fn init_logger() {
+    let _ = SimpleLogger::init(LEVELFILTER, Config::default());
+}
+
+pub fn init_file_logger(logfile: &Option<String>) {
     let picked_dir = pick_log_dir(logfile);
 
     let file_path = Path::new(picked_dir.as_ref());
@@ -14,8 +21,7 @@ pub fn init_logger(logfile: &Option<String>) {
 
     let file = fs::File::create(file_path).unwrap();
 
-    // TODO: levelfilter from env
-    let _ = WriteLogger::init(LevelFilter::Debug, Config::default(), file);
+    let _ = WriteLogger::init(LEVELFILTER, Config::default(), file);
 }
 
 fn pick_log_dir(logfile: &Option<String>) -> Cow<str> {
