@@ -1,5 +1,7 @@
 use clap::Parser;
 
+// TODO: use getargs crate instead
+
 /// Anacron from project
 #[derive(Parser, Debug)]
 #[command(name = "Anacron")]
