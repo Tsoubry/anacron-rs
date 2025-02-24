@@ -23,7 +23,8 @@ use rand::{SeedableRng, rngs::SmallRng};
 
 // TODO: unified error handling for unwraps and everything else
 
-// TODO: check possibility of no_std + small allocator + maybe musl?
+// TODO: check possibility of no_std + small allocator?
+// For max compatibility when using libc: compile with musl, with larger binary as result
 
 fn main() {
     let now_ms = SystemTime::now()
@@ -36,6 +37,8 @@ fn main() {
     let rng = SmallRng::seed_from_u64(pid + now_ms);
 
     let args = Args::parse();
+
+    // TODO: figure out how to avoid duplicate anacron daemons
 
     if !args.no_daemon && !args.test {
         // this is using unsafe, but probably ok

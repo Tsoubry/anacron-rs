@@ -5,6 +5,8 @@ use std::path::Path;
 use regex::Regex;
 use rand::prelude::*;
 
+// Use Nom?
+
 /// Stub for a "die" function that aborts the program with an error message.
 fn die(message: &str) -> ! {
     eprintln!("{}", message);
