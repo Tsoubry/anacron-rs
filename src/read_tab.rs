@@ -2,23 +2,23 @@ use std::fs::read_to_string;
 
 #[derive(Debug)]
 pub struct Job {
-    period: String,
-    delay: u32,
-    identifier: String,
-    command: String,
+    pub period: String,
+    pub delay: u32,
+    pub identifier: String,
+    pub command: String,
 }
 
 #[derive(Debug)]
 pub struct Anacrontab {
-    shell: Option<String>,
-    path: Option<String>,
-    home: Option<String>,
-    logname: Option<String>,
-    random_delay: Option<u32>,
-    start_hours: Option<u32>,
-    start_hours_end: Option<u32>,
-    preferred_hour: Option<u32>,
-    jobs: Vec<Job>,
+    pub shell: Option<String>,
+    pub path: Option<String>,
+    pub home: Option<String>,
+    pub logname: Option<String>,
+    pub random_delay: Option<u32>,
+    pub start_hours: Option<u32>,
+    pub start_hours_end: Option<u32>,
+    pub preferred_hour: Option<u32>,
+    pub jobs: Vec<Job>,
 }
 
 fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
@@ -34,6 +34,7 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
 }
 
 fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
+    // TODO: add warn no MAIL support
     let mut split_setting = line.split('=');
 
     if let Some(key) = split_setting.next() {
@@ -136,7 +137,7 @@ pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|line| {
             if let Some(job) = parse_job(line) {
-                &mut tab.jobs.push(job);
+                tab.jobs.push(job);
 
                 return None;
             } else {
