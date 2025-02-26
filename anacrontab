@@ -8,6 +8,7 @@ HOME=/root
 LOGNAME=root
 MAILTO=root
 MAILFROM=cron-$USER@cron.com
+NO_MAIL_OUTPUT=true
 RANDOM_DELAY=30
 # Anacron jobs will start between 6am and 8am.
 START_HOURS_RANGE=6-14
