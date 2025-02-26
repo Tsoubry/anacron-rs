@@ -1,5 +1,7 @@
 use std::fs::read_to_string;
 
+use log::warn;
+
 #[derive(Debug)]
 pub struct Job {
     pub period: String,
@@ -80,6 +82,8 @@ fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
                         false
                     }
                 }
+                "MAILTO" => { warn!("No support for mailing!"); true},
+                "NO_MAIL_OUTPUT" | "MAILFROM" => true,
                 _ => false,
             };
 
