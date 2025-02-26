@@ -4,9 +4,7 @@ version = "3.0.0"
 edition = "2024"
 
 [dependencies]
-chrono = "0.4"
-regex = "1.9"
-lazy_static = "1.4"
+chrono = "0.4.40"
 log = "0.4.26"
 simplelog = { version = "0.12.2", default-features = false }
 # Syslog crate instead?

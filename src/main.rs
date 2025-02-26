@@ -1,9 +1,8 @@
 mod cli;
-mod global;
+// mod global;
 mod gregor;
 mod logging;
-mod matchrx;
-// mod readtab;
+mod read_tab;
 
 use std::{
     process,
@@ -19,7 +18,9 @@ use log::info;
 // use matchrx::match_rx;
 use logging::{init_file_logger, init_logger};
 use nix::unistd::daemon;
-use rand::{SeedableRng, rngs::SmallRng};
+use read_tab::parse_anacrontab;
+
+// use rand::{SeedableRng, rngs::SmallRng};
 
 // TODO: unified error handling for unwraps and everything else
 
@@ -27,21 +28,23 @@ use rand::{SeedableRng, rngs::SmallRng};
 // For max compatibility when using libc: compile with musl, with larger binary as result
 
 fn main() {
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_micros() as u64; // safe to downcast
+    // let now_ms = SystemTime::now()
+    //     .duration_since(UNIX_EPOCH)
+    //     .unwrap_or_default()
+    //     .as_micros() as u64; // safe to downcast
 
     let pid = process::id() as u64;
 
-    let rng = SmallRng::seed_from_u64(pid + now_ms);
+    // let rng = SmallRng::seed_from_u64(pid + now_ms);
 
     let args = Args::parse();
 
     // TODO: figure out how to avoid duplicate anacron daemons
 
     if !args.no_daemon && !args.test {
-        // this is using unsafe, but probably ok
+        // this is using unsafe, but should be ok due to:
+        // - single threaded up to this point
+        // - no locks or other weird things
         if let Ok(_childp) = daemon(true, true) {
             init_file_logger(&args.log);
         } else {
@@ -53,6 +56,10 @@ fn main() {
 
     record_start_date();
 
+    let path = args.anacrontab.as_deref().unwrap_or("/etc/anacrontab");
+
+    let tab = parse_anacrontab(path).unwrap();
+
     if args.test {
         exit(0)
     }
@@ -61,8 +68,6 @@ fn main() {
         // TODO: fake jobs
         exit(0)
     }
-
-    // TODO let tab + order jobs
 
     // TODO: find something for the complaints
 
