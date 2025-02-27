@@ -8,9 +8,9 @@ chrono = "0.4.40"
 log = "0.4.26"
 simplelog = { version = "0.12.2", default-features = false }
 # Syslog crate instead?
-nix = {version = "0.29", default-features = false, features = ["process", "user"]}
+nix = {version = "0.29", default-features = false, features = ["process", "user", "fs"]}
 # nix = "0.26"
-# libc = "0.2.169"
+# libc = "0.2.170"
 rand = { version = "0.9.0", default-features = false, features = ["small_rng"] }
 clap = { version = "4.5.30", features = ["derive"] }
 
