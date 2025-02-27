@@ -3,6 +3,7 @@ use std::{borrow::Cow, env, fs, path::Path};
 use nix::unistd::Uid;
 use simplelog::{Config, LevelFilter, SimpleLogger, WriteLogger};
 
+// TODO: use https://docs.rs/syslog/latest/syslog/ instead
 // TODO: levelfilter from env
 const LEVELFILTER: LevelFilter = LevelFilter::Debug;
 
