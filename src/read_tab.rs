@@ -3,8 +3,33 @@ use std::fs::read_to_string;
 use log::warn;
 
 #[derive(Debug)]
+pub enum Period {
+    Days(u32),
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly,
+}
+
+pub struct PeriodParseError;
+
+impl TryFrom<&str> for Period {
+    type Error = PeriodParseError;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        match s {
+            "@daily" => Ok(Period::Daily),
+            "@weekly" => Ok(Period::Weekly),
+            "@monthly" => Ok(Period::Monthly),
+            "@yearly" => Ok(Period::Yearly),
+            _ => s.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct Job {
-    pub period: String,
+    pub period: Period,
     pub delay: u32,
     pub identifier: String,
     pub command: String,
@@ -36,7 +61,6 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
 }
 
 fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
-    // TODO: add warn no MAIL support
     let mut split_setting = line.split('=');
 
     if let Some(key) = split_setting.next() {
@@ -82,7 +106,10 @@ fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
                         false
                     }
                 }
-                "MAILTO" => { warn!("No support for mailing!"); true},
+                "MAILTO" => {
+                    warn!("No support for mailing!");
+                    true
+                }
                 "NO_MAIL_OUTPUT" | "MAILFROM" => true,
                 _ => false,
             };
@@ -95,23 +122,23 @@ fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
 }
 
 fn parse_job(line: &str) -> Option<Job> {
-    let line_fixed = line.replace("  ", "\t").replace("   ", "\t").replace("    ", "\t");
-
-    let mut split_job = line_fixed.split('\t');
+    let mut split_job = line.split_whitespace();
 
     if let Some(period_raw) = split_job.next() {
         if let Some(delay_raw) = split_job.next() {
             if let Some(id_raw) = split_job.next() {
                 if let Some(command) = split_job.next() {
-                    // TODO: period validation
+                    if let Ok(period) = Period::try_from(period_raw) {
+                        let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
-                    if let Some(delay) = delay_raw.parse().ok() {
-                        return Some(Job {
-                            period: period_raw.to_string(),
-                            delay,
-                            identifier: id_raw.to_string(),
-                            command: command.to_string(),
-                        });
+                        if let Some(delay) = delay_raw.parse().ok() {
+                            return Some(Job {
+                                period,
+                                delay,
+                                identifier: id_raw.to_string(),
+                                command: full_command,
+                            });
+                        }
                     }
                 }
             }
@@ -136,13 +163,12 @@ pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
         jobs: Vec::new(),
     };
 
-    let leftovers: Vec<_> = input
+    let parsing_errors: Vec<_> = input
         .lines()
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|line| {
             if let Some(job) = parse_job(line) {
                 tab.jobs.push(job);
-
                 return None;
             } else {
                 if parse_setting(line, &mut tab) {
@@ -154,8 +180,8 @@ pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
         })
         .collect();
 
-    if !leftovers.is_empty() {
-        return Err(leftovers);
+    if !parsing_errors.is_empty() {
+        return Err(parsing_errors);
     }
 
     Ok(tab)
