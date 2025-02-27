@@ -1,8 +1,9 @@
 mod cli;
-// mod global;
 mod gregor;
+mod locks;
 mod logging;
 mod read_tab;
+mod scheduling;
 
 use std::{
     process,
@@ -33,7 +34,7 @@ fn main() {
     //     .unwrap_or_default()
     //     .as_micros() as u64; // safe to downcast
 
-    let pid = process::id() as u64;
+    // let pid = process::id() as u64;
 
     // let rng = SmallRng::seed_from_u64(pid + now_ms);
 
@@ -59,6 +60,7 @@ fn main() {
     let path = args.anacrontab.as_deref().unwrap_or("/etc/anacrontab");
 
     let tab = parse_anacrontab(path).unwrap();
+    // now just order jobs
 
     if args.test {
         exit(0)
