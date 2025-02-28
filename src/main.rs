@@ -1,30 +1,27 @@
 mod cli;
+mod error;
 mod gregor;
 mod logging;
 mod ops;
 mod read_tab;
 mod scheduling;
-mod error;
 
 use std::{
     process,
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::error::ProcessResult;
-
 use clap::Parser;
 use cli::Args;
 use gregor::record_start_date;
-use log::info;
-// use gregor::{day_num, days_last_month, days_last_year, days_this_month, days_this_year};
-// use matchrx::match_rx;
+use log::{debug, info};
 use logging::{init_file_logger, init_logger};
 use nix::unistd::daemon;
+use rand::{SeedableRng, rngs::SmallRng};
 use read_tab::parse_anacrontab;
 use scheduling::fake_jobs;
 
-// use rand::{SeedableRng, rngs::SmallRng};
+use crate::error::{CriticalError, ProcessResult};
 
 // TODO: unified error handling for unwraps and everything else
 
@@ -39,21 +36,19 @@ fn main() -> ProcessResult<()> {
 
     let pid = process::id() as u64;
 
-    // let rng = SmallRng::seed_from_u64(pid + now_ms);
+    let rng = SmallRng::seed_from_u64(pid + now_ms);
 
     let args = Args::parse();
 
     // TODO: figure out how to avoid duplicate anacron daemons
 
     if !args.no_daemon && !args.test {
+        debug!("Moving process to the background.");
         // SAFETY: should be ok due to:
         // - single threaded up to this point
         // - no locks or other weird things
-        if let Ok(_childp) = daemon(true, true) {
-            init_file_logger(&args.log);
-        } else {
-            panic!("Can't fork process!")
-        };
+        daemon(true, true)
+            .map_err(|_| CriticalError::ForkError)?;
     } else {
         init_logger();
     };
@@ -66,14 +61,14 @@ fn main() -> ProcessResult<()> {
     // TODO: now just order jobs
 
     if args.test {
-        return Ok(())
+        return Ok(());
     }
 
-    let spooldir = args.spooldir.as_deref().unwrap_or("/var/spool/anacron");
+    let spooldir = args.spooldir.as_deref().unwrap_or("/var/spool/anacron"); // TODO: ensure directory exists
 
     if args.update_only {
         fake_jobs(&tab.jobs, spooldir);
-        return Ok(())
+        return Ok(());
     }
 
     // explain intentions
@@ -85,5 +80,4 @@ fn main() -> ProcessResult<()> {
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
     Ok(())
-
 }
