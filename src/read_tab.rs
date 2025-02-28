@@ -2,6 +2,8 @@ use std::fs::read_to_string;
 
 use log::warn;
 
+use crate::error::{ProcessResult, CriticalError};
+
 #[derive(Debug)]
 pub enum Period {
     Days(u32),
@@ -148,8 +150,8 @@ fn parse_job(line: &str) -> Option<Job> {
     None
 }
 
-pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
-    let input = read_to_string(path).unwrap(); // TODO rm unwrap
+pub fn parse_anacrontab(path: &str) -> ProcessResult<Anacrontab> {
+    let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path.to_string()))?;
 
     let mut tab = Anacrontab {
         shell: None,
@@ -163,7 +165,7 @@ pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
         jobs: Vec::new(),
     };
 
-    let parsing_errors: Vec<_> = input
+    input
         .lines()
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|line| {
@@ -176,13 +178,11 @@ pub fn parse_anacrontab(path: &str) -> Result<Anacrontab, Vec<String>> {
                 }
             };
 
-            Some(line.to_string())
+            Some(line)
         })
-        .collect();
-
-    if !parsing_errors.is_empty() {
-        return Err(parsing_errors);
-    }
+        .for_each(|parsing_error| {
+            warn!("Parsing error: {parsing_error}"); // TODO: better message
+        });
 
     Ok(tab)
 }
