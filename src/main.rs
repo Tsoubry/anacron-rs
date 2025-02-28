@@ -47,8 +47,7 @@ fn main() -> ProcessResult<()> {
         // SAFETY: should be ok due to:
         // - single threaded up to this point
         // - no locks or other weird things
-        daemon(true, true)
-            .map_err(|_| CriticalError::ForkError)?;
+        daemon(true, true).map_err(|_| CriticalError::ForkError)?;
     } else {
         init_logger();
     };
@@ -57,7 +56,7 @@ fn main() -> ProcessResult<()> {
 
     let path = args.anacrontab.as_deref().unwrap_or("/etc/anacrontab");
 
-    let tab = parse_anacrontab(path).unwrap();
+    let tab = parse_anacrontab(path)?;
     // TODO: now just order jobs
 
     if args.test {
