@@ -1,19 +1,14 @@
 use std::{
     fs::{File, OpenOptions, Permissions, set_permissions},
-    io,
     io::Write,
-    os::{
-        fd::{AsFd, FromRawFd, IntoRawFd},
-        unix::{
-            fs::{OpenOptionsExt, PermissionsExt},
-            io::{AsRawFd, OwnedFd},
-        },
+    os::unix::{
+        fs::{OpenOptionsExt, PermissionsExt},
+        io::{AsRawFd, OwnedFd},
     },
     path::{Path, PathBuf},
     process,
 };
 
-use log::info;
 use nix::{
     fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
     unistd::{fchown, getgid, getuid},
@@ -58,24 +53,14 @@ pub fn open_timestamp_file(spooldir: &str, ident: &str) -> OwnedFd {
 }
 
 /// Attempts to put an exclusive `fcntl()` lock on file `fd`.
-fn lock_file(fd: OwnedFd) -> bool {
+pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
-fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
+pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
     let mut file = File::from(fd);
 
     let _ = file.set_len(0).unwrap(); // Truncate the file to overwrite existing contents
 
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
-}
-
-pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) {
-    // no locking needed
-    let fd = open_timestamp_file(spooldir, ident);
-    update_timestamp_file(fd, year, month, day_of_month);
-    info!(
-        "Updated timestamp for job '{ident}' to {:04}{:02}{:02}",
-        year, month, day_of_month
-    );
 }

@@ -4,12 +4,14 @@ mod logging;
 mod ops;
 mod read_tab;
 mod scheduling;
+mod error;
 
 use std::{
     process,
-    process::exit,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+use crate::error::ProcessResult;
 
 use clap::Parser;
 use cli::Args;
@@ -29,13 +31,13 @@ use scheduling::fake_jobs;
 // TODO: check possibility of no_std + small allocator?
 // For max compatibility when using libc: compile with musl, with larger binary as result
 
-fn main() {
-    // let now_ms = SystemTime::now()
-    //     .duration_since(UNIX_EPOCH)
-    //     .unwrap_or_default()
-    //     .as_micros() as u64; // safe to downcast
+fn main() -> ProcessResult<()> {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros() as u64; // safe to downcast
 
-    // let pid = process::id() as u64;
+    let pid = process::id() as u64;
 
     // let rng = SmallRng::seed_from_u64(pid + now_ms);
 
@@ -61,20 +63,18 @@ fn main() {
     let path = args.anacrontab.as_deref().unwrap_or("/etc/anacrontab");
 
     let tab = parse_anacrontab(path).unwrap();
-    // now just order jobs
+    // TODO: now just order jobs
 
     if args.test {
-        exit(0)
+        return Ok(())
     }
 
     let spooldir = args.spooldir.as_deref().unwrap_or("/var/spool/anacron");
 
     if args.update_only {
         fake_jobs(&tab.jobs, spooldir);
-        exit(0)
+        return Ok(())
     }
-
-    // TODO: find something for the complaints
 
     // explain intentions
 
@@ -83,4 +83,7 @@ fn main() {
     let njobs = 2; // TODO
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
+
+    Ok(())
+
 }
