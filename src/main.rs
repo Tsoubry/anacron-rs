@@ -1,7 +1,7 @@
 mod cli;
 mod gregor;
-mod locks;
 mod logging;
+mod ops;
 mod read_tab;
 mod scheduling;
 
@@ -20,6 +20,7 @@ use log::info;
 use logging::{init_file_logger, init_logger};
 use nix::unistd::daemon;
 use read_tab::parse_anacrontab;
+use scheduling::fake_jobs;
 
 // use rand::{SeedableRng, rngs::SmallRng};
 
@@ -43,7 +44,7 @@ fn main() {
     // TODO: figure out how to avoid duplicate anacron daemons
 
     if !args.no_daemon && !args.test {
-        // this is using unsafe, but should be ok due to:
+        // SAFETY: should be ok due to:
         // - single threaded up to this point
         // - no locks or other weird things
         if let Ok(_childp) = daemon(true, true) {
@@ -66,8 +67,10 @@ fn main() {
         exit(0)
     }
 
+    let spooldir = args.spooldir.as_deref().unwrap_or("/var/spool/anacron");
+
     if args.update_only {
-        // TODO: fake jobs
+        fake_jobs(&tab.jobs, spooldir);
         exit(0)
     }
 

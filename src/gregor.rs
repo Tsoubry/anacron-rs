@@ -84,15 +84,14 @@ pub fn days_this_year() -> i32 {
     if leap(year) { 366 } else { 365 }
 }
 
-pub fn record_start_date() {
+pub fn get_current_date() -> (i32, u32, u32) {
     let now: DateTime<Local> = Local::now();
+    (now.year(), now.month(), now.day())
+}
 
-    debug!(
-        "Anacron started on {:04}-{:02}-{:02}",
-        now.year(),
-        now.month(),
-        now.day()
-    );
+pub fn record_start_date() {
+    let (year, month, day) = get_current_date();
+    debug!("Anacron started on {:04}-{:02}-{:02}", year, month, day);
 }
 
 #[cfg(test)]
