@@ -11,8 +11,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use clap::Parser;
-use cli::Args;
+use std::env::args;
+use cli::CliArgs;
 use gregor::record_start_date;
 use log::{debug, info};
 use logging::{init_file_logger, init_logger};
@@ -38,12 +38,15 @@ fn main() -> ProcessResult<()> {
 
     let rng = SmallRng::seed_from_u64(pid + now_ms);
 
-    let args = Args::parse();
+    let raw_args = argv::iter();
+
+    let arguments = CliArgs::parse(raw_args);
 
     // TODO: figure out how to avoid duplicate anacron daemons
 
-    if !args.no_daemon && !args.test {
+    if !arguments.no_daemon && !arguments.test {
         debug!("Moving process to the background.");
+        init_file_logger(&arguments.log);
         // SAFETY: should be ok due to:
         // - single threaded up to this point
         // - no locks or other weird things
@@ -54,19 +57,15 @@ fn main() -> ProcessResult<()> {
 
     record_start_date();
 
-    let path = args.anacrontab.as_deref().unwrap_or("/etc/anacrontab");
-
-    let tab = parse_anacrontab(path)?;
+    let tab = parse_anacrontab(&arguments.anacrontab)?;
     // TODO: now just order jobs
 
-    if args.test {
+    if arguments.test {
         return Ok(());
     }
 
-    let spooldir = args.spooldir.as_deref().unwrap_or("/var/spool/anacron"); // TODO: ensure directory exists
-
-    if args.update_only {
-        fake_jobs(&tab.jobs, spooldir);
+    if arguments.update_only {
+        fake_jobs(&tab.jobs, &arguments.spooldir);
         return Ok(());
     }
 
