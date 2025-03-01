@@ -2,7 +2,7 @@ use std::fs::read_to_string;
 
 use log::warn;
 
-use crate::error::{ProcessResult, CriticalError};
+use crate::error::{CriticalError, ProcessResult};
 
 #[derive(Debug)]
 pub enum Period {

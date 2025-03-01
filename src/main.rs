@@ -11,7 +11,6 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use std::env::args;
 use cli::CliArgs;
 use gregor::record_start_date;
 use log::{debug, info};
@@ -38,9 +37,7 @@ fn main() -> ProcessResult<()> {
 
     let rng = SmallRng::seed_from_u64(pid + now_ms);
 
-    let raw_args = argv::iter();
-
-    let arguments = CliArgs::parse(raw_args);
+    let arguments = CliArgs::parse(argv::iter());
 
     // TODO: figure out how to avoid duplicate anacron daemons
 
