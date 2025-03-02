@@ -12,4 +12,4 @@ START_HOURS_RANGE=6-14
 PREFERRED_HOUR=NA
 
 # These replace cron's entries
-# MAX	5	cron.daily	run-parts --report /etc/cron.daily
+MAX	5	cron.daily	run-parts --report /etc/cron.daily
