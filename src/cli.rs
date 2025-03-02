@@ -1,12 +1,11 @@
-use std::{borrow::Cow, env};
+use std::env;
 
 use argv::Iter;
 use getargs::{Opt, Options};
-use nix::unistd::Uid;
 
 use crate::error::{CriticalError, ProcessResult};
 
-const PROGRAM_NAME: &'static str = "anacron";
+pub const PROGRAM_NAME: &'static str = "anacron";
 
 #[derive(Debug)]
 pub struct CliArgs<'a> {
@@ -19,7 +18,7 @@ pub struct CliArgs<'a> {
     pub anacrontab: &'a str,
     pub test: bool,
     pub spooldir: &'a str,
-    pub log: Cow<'a, str>,
+    pub quick_exit: bool,
     pub jobs: Option<Vec<&'a str>>,
 }
 
@@ -35,28 +34,31 @@ impl<'a> Default for CliArgs<'a> {
             anacrontab: "/etc/anacrontab", // TODO: ensure directory exists
             test: false,
             spooldir: "/var/spool/anacron", // TODO: ensure directory exists
-            log: default_log_dir(),
+            quick_exit: false,
             jobs: None,
         }
     }
 }
 
 impl<'a> CliArgs<'a> {
+
     pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
         let mut cli_args = Self::default();
 
         let mut input_args = args.skip(1).map(|os| { os.to_str() });
 
-        if input_args.any(|element| element.is_none()) {
-            return Err(CriticalError::ArgParseError("one or more arguments couldn't be converted to UTF-8"))
-        }
+        // if input_args.any(|element| element.is_none()) {
+        //     return Err(CriticalError::ArgParseError("one or more arguments couldn't be converted to UTF-8"))
+        // };
 
         let mut opts = Options::new(input_args.flatten());
 
         while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError("argument parsing error"))? {
 
             match opt {
-                Opt::Short('h') => print_usage(),
+                Opt::Short('h') => { print_usage(); 
+                    cli_args.quick_exit = true;
+                },
                 Opt::Short('s') => cli_args.serialize = true,
                 Opt::Short('f') => cli_args.force = true,
                 Opt::Short('n') => cli_args.now = true,
@@ -68,16 +70,12 @@ impl<'a> CliArgs<'a> {
                         cli_args.anacrontab = value; // TODO: error if err
                     }
                 }
-                Opt::Short('V') => print_version(),
+                Opt::Short('V') => { print_version();
+                    cli_args.quick_exit = true; },
                 Opt::Short('T') => cli_args.test = true,
                 Opt::Short('S') => {
                     if let Ok(value) = opts.value() {
                         cli_args.spooldir = value;
-                    }
-                }
-                Opt::Short('l') => {
-                    if let Ok(value) = opts.value() {
-                        cli_args.log = Cow::Borrowed(value);
                     }
                 }
                 _ => return Err(CriticalError::ArgError(opt)),
@@ -91,18 +89,6 @@ impl<'a> CliArgs<'a> {
     }
 }
 
-fn default_log_dir<'a>() -> Cow<'a, str> {
-    if Uid::effective().is_root() {
-        Cow::Borrowed("/var/log/anacron.log")
-    } else {
-        let base_path = env::var("XDG_STATE_HOME").ok().unwrap_or_else(|| {
-            let home = env::var("HOME").unwrap();
-            format!("{home}/.local/state")
-        });
-
-        Cow::Owned(format!("{base_path}/anacron/anacron.log"))
-    }
-}
 
 fn print_usage() {
     println!("Usage:");
@@ -120,7 +106,6 @@ fn print_usage() {
     println!(" -t <file>  Use alternative anacrontab");
     println!(" -T         Test an anacrontab");
     println!(" -S <dir>   Select a different spool directory");
-    println!(" -l <dir>   Select a log file");
     println!("\nSee the anacron(8) manpage for more details.");
 }
 
@@ -131,3 +116,18 @@ fn print_version() {
         "Anacron-rs is an Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
     )
 }
+
+// #[cfg(test)]
+// mod tests {
+//     use super::*;
+
+//     #[test]
+//     fn test_parser() {
+
+//         let help = CliArgs::parse();
+
+//         // assert_eq!()
+
+//     }
+
+// }
