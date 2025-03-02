@@ -45,13 +45,9 @@ impl<'a> CliArgs<'a> {
     pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
         let mut cli_args = Self::default();
 
-        let mut input_args = args.skip(1).map(|os| { os.to_str() });
+        let input_args = args.skip(1).flat_map(|os| { os.to_str() }); // avoid annoying utf-conversion fails
 
-        // if input_args.any(|element| element.is_none()) {
-        //     return Err(CriticalError::ArgParseError("one or more arguments couldn't be converted to UTF-8"))
-        // };
-
-        let mut opts = Options::new(input_args.flatten());
+        let mut opts = Options::new(input_args);
 
         while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError("argument parsing error"))? {
 
@@ -117,17 +113,4 @@ fn print_version() {
     )
 }
 
-// #[cfg(test)]
-// mod tests {
-//     use super::*;
-
-//     #[test]
-//     fn test_parser() {
-
-//         let help = CliArgs::parse();
-
-//         // assert_eq!()
-
-//     }
-
-// }
+// TODO: find a way to test this (difficult!)
