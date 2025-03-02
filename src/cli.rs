@@ -42,7 +42,7 @@ impl<'a> Default for CliArgs<'a> {
 }
 
 impl<'a> CliArgs<'a> {
-    pub fn parse(args: Iter) -> ProcessResult<Self> {
+    pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
         let mut cli_args = Self::default();
 
         let input_args = args.skip(1).map(|os| {
@@ -79,7 +79,7 @@ impl<'a> CliArgs<'a> {
                         cli_args.log = Cow::Borrowed(value);
                     }
                 }
-                _ => return Err(CriticalError::ArgError(opt.to_string())),
+                _ => return Err(CriticalError::ArgError(opt)),
             }
         }
 

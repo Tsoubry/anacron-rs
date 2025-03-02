@@ -1,23 +1,38 @@
-pub type ProcessResult<T> = Result<T, CriticalError>;
+use getargs::Opt;
 
-#[derive(Debug)]
-pub enum CriticalError {
+pub type ProcessResult<'a, T> = Result<T, CriticalError<'a>>;
+
+pub enum CriticalError<'a> {
     ForkError,
     TabFileError(String),
-    ArgError(String),
+    ArgError(Opt<&'a str>),
 }
 
-impl std::error::Error for CriticalError {}
-
-impl std::fmt::Display for CriticalError {
+// Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
+impl<'a> std::fmt::Debug for CriticalError<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CriticalError::ForkError => write!(f, "Can't fork process!"),
             CriticalError::TabFileError(path) => write!(f, "Can't read from file: {path}!"),
-            CriticalError::ArgError(opt) => write!(
-                f,
-                "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
-            ),
+            CriticalError::ArgError(opt) => {
+                let mut s_char = [0; 4];
+                let e_val: &str = match opt {
+                    Opt::Short(s) => s.encode_utf8(&mut s_char),
+                    Opt::Long(l) => l,
+                };
+                write!(
+                    f,
+                    "anacron: invalid option: {e_val}\ntype: `anacron -h' for more information"
+                )
+            }
         }
     }
 }
+
+impl<'a> std::fmt::Display for CriticalError<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
+}
+
+impl<'a> std::error::Error for CriticalError<'a> {}
