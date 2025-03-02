@@ -28,9 +28,9 @@ impl Log for SimpleLogger {
 static LOGGER: SimpleLogger = SimpleLogger;
 
 pub fn init_simplelog() {
-    let _ = log::set_logger(&LOGGER)
-        .map(|()| log::set_max_level(LevelFilter::Info))
-        .unwrap(); // TODO: unwrap
+    if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LevelFilter::Info)) {
+        warn_no_logging(Box::new(error));
+    };
 }
 
 pub fn init_syslog() {
@@ -44,13 +44,19 @@ pub fn init_syslog() {
 
     let logger = match syslog::unix(formatter) {
         Err(e) => {
-            println!("impossible to connect to syslog: {:?}", e);
+            warn_no_logging(Box::new(e));
             return;
-        } // TODO: errors
+        }
         Ok(logger) => logger,
     };
 
-    log::set_boxed_logger(Box::new(BasicLogger::new(logger)))
-        .map(|()| log::set_max_level(LEVELFILTER))
-        .unwrap(); // TODO: unwrap
+    if let Err(error) =
+        log::set_boxed_logger(Box::new(BasicLogger::new(logger))).map(|()| log::set_max_level(LEVELFILTER))
+    {
+        warn_no_logging(Box::new(error));
+    };
+}
+
+fn warn_no_logging(error: Box<dyn std::error::Error>) {
+    println!("Warning: no working logging functionality in place! Cause: {error}");
 }

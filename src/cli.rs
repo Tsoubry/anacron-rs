@@ -48,10 +48,7 @@ impl<'a> CliArgs<'a> {
 
         let mut opts = Options::new(input_args);
 
-        while let Some(opt) = opts
-            .next_opt()
-            .map_err(|_| CriticalError::ArgParseError("argument parsing error"))?
-        {
+        while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError)? {
             match opt {
                 Opt::Short('h') => {
                     print_usage();
