@@ -4,7 +4,8 @@ pub type ProcessResult<'a, T> = Result<T, CriticalError<'a>>;
 
 pub enum CriticalError<'a> {
     ForkError,
-    TabFileError(String),
+    TabFileError(&'a str),
+    ArgParseError(&'a str),
     ArgError(Opt<&'a str>),
 }
 
@@ -14,6 +15,7 @@ impl<'a> std::fmt::Debug for CriticalError<'a> {
         match self {
             CriticalError::ForkError => write!(f, "Can't fork process!"),
             CriticalError::TabFileError(path) => write!(f, "Can't read from file: {path}!"),
+            CriticalError::ArgParseError(e) => write!(f, "{e}"),
             CriticalError::ArgError(opt) => {
                 let mut s_char = [0; 4];
                 let e_val: &str = match opt {
