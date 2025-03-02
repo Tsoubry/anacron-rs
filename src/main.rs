@@ -27,7 +27,7 @@ use crate::error::{CriticalError, ProcessResult};
 // TODO: check possibility of no_std + small allocator?
 // For max compatibility when using libc: compile with musl, with larger binary as result
 
-fn main() -> ProcessResult<()> {
+fn main() -> ProcessResult<'static, ()> {
     let now_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
