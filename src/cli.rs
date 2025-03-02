@@ -45,14 +45,15 @@ impl<'a> CliArgs<'a> {
     pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
         let mut cli_args = Self::default();
 
-        let input_args = args.skip(1).map(|os| {
-            os.to_str().expect("argument couldn't be converted to UTF-8") // TODO
-        });
+        let mut input_args = args.skip(1).map(|os| { os.to_str() });
 
-        let mut opts = Options::new(input_args);
+        if input_args.any(|element| element.is_none()) {
+            return Err(CriticalError::ArgParseError("one or more arguments couldn't be converted to UTF-8"))
+        }
 
-        while let Some(opt) = opts.next_opt().expect("argument parsing error") {
-            // TODO: errors
+        let mut opts = Options::new(input_args.flatten());
+
+        while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError("argument parsing error"))? {
 
             match opt {
                 Opt::Short('h') => print_usage(),
