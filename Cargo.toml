@@ -14,6 +14,10 @@ nix = {version = "0.29", default-features = false, features = ["process", "user"
 # libc = "0.2.170"
 rand = { version = "0.9.0", default-features = false, features = ["small_rng"] }
 
+[[bin]]
+name = "anacron"
+path = "src/main.rs"
+
 [profile.release]
 opt-level = "z"        # Optimize for size
 lto = true             # Enable Link-Time Optimization

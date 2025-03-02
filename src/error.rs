@@ -4,6 +4,7 @@ pub type ProcessResult<T> = Result<T, CriticalError>;
 pub enum CriticalError {
     ForkError,
     TabFileError(String),
+    ArgError(String),
 }
 
 impl std::error::Error for CriticalError {}
@@ -13,6 +14,10 @@ impl std::fmt::Display for CriticalError {
         match self {
             CriticalError::ForkError => write!(f, "Can't fork process!"),
             CriticalError::TabFileError(path) => write!(f, "Can't read from file: {path}!"),
+            CriticalError::ArgError(opt) => write!(
+                f,
+                "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
+            ),
         }
     }
 }

@@ -37,7 +37,7 @@ fn main() -> ProcessResult<()> {
 
     let rng = SmallRng::seed_from_u64(pid + now_ms);
 
-    let arguments = CliArgs::parse(argv::iter());
+    let arguments = CliArgs::parse(argv::iter())?;
 
     // TODO: figure out how to avoid duplicate anacron daemons
 

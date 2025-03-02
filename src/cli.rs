@@ -4,6 +4,10 @@ use argv::Iter;
 use getargs::{Opt, Options};
 use nix::unistd::Uid;
 
+use crate::error::{CriticalError, ProcessResult};
+
+const PROGRAM_NAME: &'static str = "anacron";
+
 #[derive(Debug)]
 pub struct CliArgs<'a> {
     pub serialize: bool,
@@ -38,7 +42,7 @@ impl<'a> Default for CliArgs<'a> {
 }
 
 impl<'a> CliArgs<'a> {
-    pub fn parse(args: Iter) -> Self {
+    pub fn parse(args: Iter) -> ProcessResult<Self> {
         let mut cli_args = Self::default();
 
         let input_args = args.skip(1).map(|os| {
@@ -51,48 +55,38 @@ impl<'a> CliArgs<'a> {
             // TODO: errors
 
             match opt {
-                Opt::Short('h') | Opt::Long("help") => { /* print help... */ }
-                Opt::Short('v') => { /* print version, or increment verbosity, or... */ }
-                // TODO: also author and more info
-                Opt::Short('s') => cli_args.serialize = true, // Serialize execution of jobs
-                Opt::Short('f') => cli_args.force = true,     // Force execution of jobs, even before their time
-                Opt::Short('n') => cli_args.now = true,       // Run jobs with no delay, implies -s
-                Opt::Short('d') => cli_args.no_daemon = true, // Don't fork to the background
-                Opt::Short('q') => cli_args.quiet = true,     // Suppress stderr messages, only applicable with -d
-                Opt::Short('u') => cli_args.update_only = true, /* Update the timestamps without actually running
-                                                                * anything */
+                Opt::Short('h') => print_usage(),
+                Opt::Short('s') => cli_args.serialize = true,
+                Opt::Short('f') => cli_args.force = true,
+                Opt::Short('n') => cli_args.now = true,
+                Opt::Short('d') => cli_args.no_daemon = true,
+                Opt::Short('q') => cli_args.quiet = true,
+                Opt::Short('u') => cli_args.update_only = true,
                 Opt::Short('t') => {
                     if let Ok(value) = opts.value() {
                         cli_args.anacrontab = value; // TODO: error if err
                     }
-                } // Use this anacrontab
-                Opt::Short('V') => {
-                    let version = env!("CARGO_PKG_VERSION");
-                    eprintln!("Anacron {version}");
-                } // Print version information
-                Opt::Short('T') => cli_args.test = true, // Test an anacrontab
+                }
+                Opt::Short('V') => print_version(),
+                Opt::Short('T') => cli_args.test = true,
                 Opt::Short('S') => {
                     if let Ok(value) = opts.value() {
                         cli_args.spooldir = value;
                     }
-                } // Select a different spool directory
+                }
                 Opt::Short('l') => {
                     if let Ok(value) = opts.value() {
                         cli_args.log = Cow::Borrowed(value);
                     }
-                } // Select a log file
-                _ => panic!(
-                    "anacron: invalid option: {}\ntype: `anacron -h' for more information",
-                    opt
-                ),
+                }
+                _ => return Err(CriticalError::ArgError(opt.to_string())),
             }
         }
 
         if !opts.is_empty() {
             cli_args.jobs = Some(opts.positionals().collect())
         }
-
-        cli_args
+        Ok(cli_args)
     }
 }
 
@@ -109,12 +103,30 @@ fn default_log_dir<'a>() -> Cow<'a, str> {
     }
 }
 
-// #[derive(Parser, Debug)]
-// #[command(name = "Anacron")]
-// #[command(
-//     author = "Itai Tzur <itzur@actcom.co.il>, Sean 'Shaleh' Perry <shaleh@debian.org>, Pascal Hakim
-// <pasc@redellipse.net>" )]
-// #[command(version)]
-// #[command(
-//     about = "Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
-// )]
+fn print_usage() {
+    println!("Usage:");
+    println!(" {} [options] [job] ...", PROGRAM_NAME);
+    println!(" {} -T [-t anacrontab-file]", PROGRAM_NAME);
+    println!("\nOptions:");
+    println!(" -s         Serialize execution of jobs");
+    println!(" -f         Force execution of jobs, even before their time");
+    println!(" -n         Run jobs with no delay, implies -s");
+    println!(" -d         Don't fork to the background");
+    println!(" -q         Suppress stderr messages, only applicable with -d");
+    println!(" -u         Update the timestamps without actually running anything");
+    println!(" -V         Print version information");
+    println!(" -h         Print this message");
+    println!(" -t <file>  Use alternative anacrontab");
+    println!(" -T         Test an anacrontab");
+    println!(" -S <dir>   Select a different spool directory");
+    println!(" -l <dir>   Select a log file");
+    println!("\nSee the anacron(8) manpage for more details.");
+}
+
+fn print_version() {
+    let version = env!("CARGO_PKG_VERSION");
+    println!("Anacron {version}");
+    println!(
+        "Anacron-rs is an Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
+    )
+}
