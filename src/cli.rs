@@ -41,20 +41,22 @@ impl<'a> Default for CliArgs<'a> {
 }
 
 impl<'a> CliArgs<'a> {
-
     pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
         let mut cli_args = Self::default();
 
-        let input_args = args.skip(1).flat_map(|os| { os.to_str() }); // avoid annoying utf-conversion fails
+        let input_args = args.skip(1).flat_map(|os| os.to_str()); // avoid annoying utf-conversion fails
 
         let mut opts = Options::new(input_args);
 
-        while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError("argument parsing error"))? {
-
+        while let Some(opt) = opts
+            .next_opt()
+            .map_err(|_| CriticalError::ArgParseError("argument parsing error"))?
+        {
             match opt {
-                Opt::Short('h') => { print_usage(); 
+                Opt::Short('h') => {
+                    print_usage();
                     cli_args.quick_exit = true;
-                },
+                }
                 Opt::Short('s') => cli_args.serialize = true,
                 Opt::Short('f') => cli_args.force = true,
                 Opt::Short('n') => cli_args.now = true,
@@ -66,8 +68,10 @@ impl<'a> CliArgs<'a> {
                         cli_args.anacrontab = value; // TODO: error if err
                     }
                 }
-                Opt::Short('V') => { print_version();
-                    cli_args.quick_exit = true; },
+                Opt::Short('V') => {
+                    print_version();
+                    cli_args.quick_exit = true;
+                }
                 Opt::Short('T') => cli_args.test = true,
                 Opt::Short('S') => {
                     if let Ok(value) = opts.value() {
@@ -84,7 +88,6 @@ impl<'a> CliArgs<'a> {
         Ok(cli_args)
     }
 }
-
 
 fn print_usage() {
     println!("Usage:");

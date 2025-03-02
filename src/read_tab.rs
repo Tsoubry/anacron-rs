@@ -101,7 +101,8 @@ fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
                     false
                 }
                 "PREFERRED_HOUR" => {
-                    if let Ok(parsed) = value.parse() { // TODO imo this should error if not correctly parsed
+                    if let Ok(parsed) = value.parse() {
+                        // TODO imo this should error if not correctly parsed
                         tab.preferred_hour = Some(parsed);
                         true
                     } else {

@@ -14,7 +14,7 @@ use std::{
 use cli::CliArgs;
 use gregor::record_start_date;
 use log::{debug, info};
-use logging::{init_syslog, init_logger};
+use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
 use read_tab::parse_anacrontab;
@@ -38,7 +38,7 @@ fn main() -> ProcessResult<'static, ()> {
     let arguments = CliArgs::parse(argv::iter())?;
 
     if arguments.quick_exit {
-        return Ok(())
+        return Ok(());
     }
 
     // TODO: figure out how to avoid duplicate anacron daemons
@@ -51,22 +51,23 @@ fn main() -> ProcessResult<'static, ()> {
         // - no locks or other weird things
         daemon(true, true).map_err(|_| CriticalError::ForkError)?;
     } else {
-        println!("hello");
-        init_logger(); // TODO: "normal" logger
+        init_simplelog(); // TODO: "normal" logger
     };
 
     record_start_date();
+
+    info!("HELLO here");
 
     let tab = parse_anacrontab(&arguments.anacrontab)?;
     // TODO: now just order jobs
 
     if arguments.test {
-        return Ok(())
+        return Ok(());
     }
 
     if arguments.update_only {
         fake_jobs(&tab.jobs, &arguments.spooldir);
-        return Ok(())
+        return Ok(());
     }
 
     // explain intentions
