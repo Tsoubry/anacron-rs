@@ -60,7 +60,7 @@ pub fn lock_file(fd: OwnedFd) -> bool {
 pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
     let mut file = File::from(fd);
 
-    let _ = file.set_len(0).unwrap(); // Truncate the file to overwrite existing contents
+    file.set_len(0).unwrap(); // Truncate the file to overwrite existing contents
 
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
 }
