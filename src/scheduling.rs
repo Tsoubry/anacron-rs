@@ -16,7 +16,7 @@ pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month
     );
 }
 
-pub fn fake_jobs(jobs: &Vec<Job>, spooldir: &str) {
+pub fn fake_jobs(jobs: &[Job], spooldir: &str) {
     jobs.iter().for_each(|job| {
         // Recalculating the date every time is technically the only right way
         let (year, month, day) = get_current_date();

@@ -10,7 +10,7 @@ pub enum CriticalError<'a> {
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
-impl<'a> std::fmt::Debug for CriticalError<'a> {
+impl std::fmt::Debug for CriticalError<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CriticalError::ForkError => write!(f, "Can't fork process!"),
@@ -31,10 +31,10 @@ impl<'a> std::fmt::Debug for CriticalError<'a> {
     }
 }
 
-impl<'a> std::fmt::Display for CriticalError<'a> {
+impl std::fmt::Display for CriticalError<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
 
-impl<'a> std::error::Error for CriticalError<'a> {}
+impl std::error::Error for CriticalError<'_> {}

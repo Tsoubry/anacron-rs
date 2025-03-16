@@ -134,7 +134,7 @@ fn parse_job(line: &str) -> Option<Job> {
                     if let Ok(period) = Period::try_from(period_raw) {
                         let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
-                        if let Some(delay) = delay_raw.parse().ok() {
+                        if let Ok(delay) = delay_raw.parse() {
                             return Some(Job {
                                 period,
                                 delay,

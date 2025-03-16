@@ -4,13 +4,13 @@ version = "3.0.0"
 edition = "2024"
 
 [dependencies]
-chrono = "0.4.40"
+chrono = { version = "0.4.40", default-features = false, features = ["clock"] }
 log = "0.4.26"
 syslog = "7.0.0"
 getargs = "0.5.0"
 argv = "0.1.11"
 # Syslog crate instead?
-nix = {version = "0.29", default-features = false, features = ["process", "user", "fs", "hostname"]}
+nix = { version = "0.29", default-features = false, features = ["process", "user", "fs", "hostname"]}
 # libc = "0.2.170"
 rand = { version = "0.9.0", default-features = false, features = ["small_rng"] }
 

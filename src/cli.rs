@@ -5,7 +5,7 @@ use getargs::{Opt, Options};
 
 use crate::error::{CriticalError, ProcessResult};
 
-pub const PROGRAM_NAME: &'static str = "anacron";
+pub const PROGRAM_NAME: &str = "anacron";
 
 #[derive(Debug)]
 pub struct CliArgs<'a> {
@@ -22,7 +22,7 @@ pub struct CliArgs<'a> {
     pub jobs: Option<Vec<&'a str>>,
 }
 
-impl<'a> Default for CliArgs<'a> {
+impl Default for CliArgs<'_> {
     fn default() -> Self {
         Self {
             serialize: false,
