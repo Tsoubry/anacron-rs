@@ -18,7 +18,7 @@ use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
 use read_tab::parse_anacrontab;
-use scheduling::{fake_jobs, explain_intentations, set_signal_handling, wait_children, launch_job, xsleep, time_till};
+use scheduling::{fake_jobs, explain_intentations, set_signal_handling, wait_children, launch_job, xsleep, time_till, wait_jobs};
 
 use crate::error::{CriticalError, ProcessResult};
 
@@ -76,12 +76,21 @@ fn main() -> ProcessResult<'static, ()> {
 
     set_signal_handling();
 
+    let mut running_jobs: usize = 0;
+
+    // TODO: everything needs to be redesigned, tend_children problem and mutable in nested loops with weird references.
+
     tab.jobs.into_iter().for_each(|job| {
-        xsleep(time_till(current_seconds, job.delay as u64, arguments.now));
-        launch_job(job);
+        xsleep(time_till(current_seconds, job.delay as u64, arguments.now), &mut running_jobs);
+
+        if arguments.serialize {
+            // TODO wait_jobs()
+        };
+
+        launch_job(job, &mut running_jobs);
     });
 
-    wait_children();
+    wait_children(&mut running_jobs);
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
