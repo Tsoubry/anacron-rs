@@ -12,6 +12,7 @@ argv = "0.1.12"
 nix = { version = "0.29", default-features = false, features = ["process", "user", "fs", "hostname"]}
 # libc = "0.2.170"
 rand = { version = "0.9.0", default-features = false, features = ["small_rng"] }
+signal-hook = "0.3.17"
 
 [[bin]]
 name = "anacron"
