@@ -3,7 +3,7 @@ mod error;
 mod gregor;
 mod logging;
 mod ops;
-mod read_tab;
+mod tabfile;
 mod scheduling;
 
 use std::{
@@ -17,7 +17,7 @@ use log::{debug, info};
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
-use read_tab::parse_anacrontab;
+use tabfile::parse_anacrontab;
 use scheduling::{
     explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, wait_jobs, xsleep,
 };

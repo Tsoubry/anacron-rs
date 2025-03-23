@@ -20,7 +20,7 @@ use crate::{
     error::{CriticalError, ProcessResult},
     gregor::get_current_date,
     ops::{open_timestamp_file, update_timestamp_file},
-    read_tab::Job,
+    tabfile::Job,
 };
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
