@@ -1,21 +1,26 @@
-use log::{info, debug};
-use std::time::{Duration, SystemTime};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use signal_hook::consts::signal::*;
-use signal_hook::flag;
-use std::thread::sleep;
-use chrono::{Local, TimeZone};
+use std::{
+    ffi::CString,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::sleep,
+    time::{Duration, SystemTime},
+};
 
-use std::ffi::CString;
-use nix::unistd::{self, fork, ForkResult, Pid, chdir, execv};
-use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
+use chrono::{Local, TimeZone};
+use log::{debug, info};
+use nix::{
+    sys::wait::{WaitPidFlag, WaitStatus, waitpid},
+    unistd::{self, ForkResult, Pid, chdir, execv, fork},
+};
+use signal_hook::{consts::signal::*, flag};
 
 use crate::{
+    error::{CriticalError, ProcessResult},
     gregor::get_current_date,
     ops::{open_timestamp_file, update_timestamp_file},
     read_tab::Job,
-    error::{ProcessResult, CriticalError},
 };
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
@@ -41,7 +46,6 @@ pub fn fake_jobs(jobs: &[Job], spooldir: &str, start_seconds: u64) {
 }
 
 pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
-
     jobs.iter().for_each(|job| {
         if now {
             info!("Will run job {}", job.identifier);
@@ -53,14 +57,12 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
     if serialize {
         info!("Jobs will be executed sequentially");
     }
-
 }
 
 pub fn set_signal_handling() {
     let signals = [SIGALRM, SIGCHLD, SIGUSR1];
     for &sig in &signals {
-        flag::register(sig, Arc::new(AtomicBool::new(false)))
-            .expect("Failed to set signal handler");
+        flag::register(sig, Arc::new(AtomicBool::new(false))).expect("Failed to set signal handler");
     }
 }
 
@@ -73,8 +75,14 @@ fn wait_signal() {
     }
 }
 
-pub fn wait_jobs(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
-
+pub fn wait_jobs(
+    job_array: &mut [Job],
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
@@ -84,7 +92,6 @@ pub fn wait_jobs(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str
             orderly_termination(running_jobs);
         }
     }
-
 }
 
 pub fn wait_children(running_jobs: &mut usize) {
@@ -124,9 +131,8 @@ pub fn xsleep(n: u64, running_jobs: &mut usize) {
 }
 
 pub fn time_till(start_sec: u64, delay: u64, now: bool) -> u64 {
-
     if now {
-        return 0
+        return 0;
     }
 
     let job_time = start_sec + delay * 60;
@@ -142,7 +148,7 @@ fn xwait(pid: Pid) -> Option<i32> {
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
         Ok(WaitStatus::Exited(_, status)) => Some(status),
         Ok(WaitStatus::Signaled(_, signal, _)) => todo!(), // Some(-signal as i32),
-        Ok(_) => None, // Still running
+        Ok(_) => None,                                     // Still running
         Err(err) => {
             eprintln!("waitpid() error: {}", err);
             None
@@ -150,8 +156,15 @@ fn xwait(pid: Pid) -> Option<i32> {
     }
 }
 
-fn tend_job(job: &mut Job, status: i32, running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
-    
+fn tend_job(
+    job: &mut Job,
+    status: i32,
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) {
     let fd = open_timestamp_file(spooldir, &job.identifier);
     update_timestamp_file(fd, year, month, day_of_month);
 
@@ -160,19 +173,22 @@ fn tend_job(job: &mut Job, status: i32, running_jobs: &mut usize, spooldir: &str
     } else if status > 0 {
         info!("Job `{}` terminated (exit status: {})", &job.identifier, status)
     } else {
-        info!(
-            "Job `{}` terminated due to signal {}",
-            &job.identifier, -status
-        )
+        info!("Job `{}` terminated due to signal {}", &job.identifier, -status)
     };
 
     job.pid = None;
-    
-    *running_jobs -= 1;
 
+    *running_jobs -= 1;
 }
 
-fn tend_children(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
+fn tend_children(
+    job_array: &mut [Job],
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array.iter_mut() {
         if let Some(pid) = job.pid {
@@ -184,7 +200,6 @@ fn tend_children(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str
 }
 
 pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
-
     let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
     // TODO: setup_env(jr);
@@ -194,24 +209,22 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
             ForkResult::Child => {
                 // TODO: in_background = 1;
                 run_job(job);
-                return Ok(())
-            },
+                return Ok(());
+            }
             ForkResult::Parent { child: _ } => {
                 info!("Job `{}` started", &job.identifier);
-            },
+            }
         };
     }
 
     *running_jobs += 1;
 
     Ok(())
-
 }
 
 fn run_job(job: Job) -> ProcessResult<'static, ()> {
-
     if chdir("/").is_err() {
-        return Err(CriticalError::NavigateRootError)
+        return Err(CriticalError::NavigateRootError);
     }
 
     // Restore signal mask, what is this?
@@ -222,16 +235,17 @@ fn run_job(job: Job) -> ProcessResult<'static, ()> {
     //     }
     // }
 
-    let Job { identifier, command, .. } = job;
+    let Job {
+        identifier, command, ..
+    } = job;
 
     // Execute the job command
     let shell = CString::new("/bin/sh").unwrap(); // TODO: unwraps
     let arg1 = CString::new("-c").unwrap();
     let command = CString::new(command).unwrap();
     if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), command.as_c_str()]).is_err() {
-        return Err(CriticalError::ProgramRunError(identifier))
+        return Err(CriticalError::ProgramRunError(identifier));
     }
 
     Ok(())
-
 }

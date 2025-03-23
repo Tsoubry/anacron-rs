@@ -1,7 +1,7 @@
 use std::fs::read_to_string;
-use nix::unistd::Pid;
 
 use log::warn;
+use nix::unistd::Pid;
 
 use crate::error::{CriticalError, ProcessResult};
 
@@ -36,7 +36,7 @@ pub struct Job {
     pub delay: u32,
     pub identifier: String,
     pub command: String,
-    pub pid: Option<Pid>
+    pub pid: Option<Pid>,
 }
 
 #[derive(Debug)]
