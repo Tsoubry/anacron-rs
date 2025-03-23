@@ -23,3 +23,19 @@ pub fn fake_jobs(jobs: &[Job], spooldir: &str) {
         fake_job(spooldir, &job.identifier, year, month, day);
     });
 }
+
+pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
+
+    jobs.iter().for_each(|job| {
+        if now {
+            info!("Will run job {}", job.identifier);
+        } else {
+            info!("Will run job `{}' in {} min.", job.identifier, job.delay);
+        }
+    });
+
+    if serialize {
+        info!("Jobs will be executed sequentially");
+    }
+
+}
