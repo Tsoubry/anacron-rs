@@ -18,7 +18,7 @@ use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
 use read_tab::parse_anacrontab;
-use scheduling::fake_jobs;
+use scheduling::{fake_jobs, explain_intentations};
 
 use crate::error::{CriticalError, ProcessResult};
 
@@ -56,8 +56,6 @@ fn main() -> ProcessResult<'static, ()> {
 
     record_start_date();
 
-    info!("HELLO here");
-
     let tab = parse_anacrontab(&arguments.anacrontab)?;
     // TODO: now just order jobs
 
@@ -70,7 +68,9 @@ fn main() -> ProcessResult<'static, ()> {
         return Ok(());
     }
 
-    // explain intentions
+    if !&tab.jobs.is_empty() {
+        explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
+    }
 
     // go over jobs and run them
 
