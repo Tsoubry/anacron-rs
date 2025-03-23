@@ -7,14 +7,15 @@ use signal_hook::flag;
 use std::thread::sleep;
 use chrono::{Local, TimeZone};
 
-use nix::unistd::Pid;
+use std::ffi::CString;
+use nix::unistd::{self, fork, ForkResult, Pid, chdir, execv};
 use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
 
 use crate::{
     gregor::get_current_date,
     ops::{open_timestamp_file, update_timestamp_file},
     read_tab::Job,
-    error::ProcessResult,
+    error::{ProcessResult, CriticalError},
 };
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
@@ -182,9 +183,55 @@ fn tend_children(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str
     }
 }
 
-pub fn launch_job(job: Job, running_jobs: &mut usize) {
-    // TODO
+pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
+
+    let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
+
+    // TODO: setup_env(jr);
+
+    unsafe {
+        match fork().map_err(|_| CriticalError::ForkError)? {
+            ForkResult::Child => {
+                // TODO: in_background = 1;
+                run_job(job);
+                return Ok(())
+            },
+            ForkResult::Parent { child: _ } => {
+                info!("Job `{}` started", &job.identifier);
+            },
+        };
+    }
 
     *running_jobs += 1;
+
+    Ok(())
+
+}
+
+fn run_job(job: Job) -> ProcessResult<'static, ()> {
+
+    if chdir("/").is_err() {
+        return Err(CriticalError::NavigateRootError)
+    }
+
+    // Restore signal mask, what is this?
+    // if let Some(ref old_mask) = jr.old_sigmask {
+    //     if sigprocmask(SigmaskHow::SIG_SETMASK, Some(old_mask), None).is_err() {
+    //         eprintln!("sigprocmask error");
+    //         exit(1);
+    //     }
+    // }
+
+    let Job { identifier, command, .. } = job;
+
+    // Execute the job command
+    let shell = CString::new("/bin/sh").unwrap(); // TODO: unwraps
+    let arg1 = CString::new("-c").unwrap();
+    let command = CString::new(command).unwrap();
+    if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), command.as_c_str()]).is_err() {
+        return Err(CriticalError::ProgramRunError(identifier))
+    }
+
+    Ok(())
 
 }

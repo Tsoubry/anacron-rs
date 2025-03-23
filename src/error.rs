@@ -7,6 +7,8 @@ pub enum CriticalError<'a> {
     TabFileError(&'a str),
     ArgParseError,
     ArgError(Opt<&'a str>),
+    NavigateRootError,
+    ProgramRunError(String),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -26,7 +28,9 @@ impl std::fmt::Debug for CriticalError<'_> {
                     f,
                     "anacron: invalid option: {e_val}\ntype: `anacron -h' for more information"
                 )
-            }
+            },
+            CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
+            CriticalError::ProgramRunError(cmd) => write!(f, "An error occurred when trying to run the command: {cmd}!"),
         }
     }
 }
