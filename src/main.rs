@@ -18,7 +18,7 @@ use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
 use read_tab::parse_anacrontab;
-use scheduling::{fake_jobs, explain_intentations};
+use scheduling::{fake_jobs, explain_intentations, set_signal_handling, wait_children, launch_job, xsleep, time_till};
 
 use crate::error::{CriticalError, ProcessResult};
 
@@ -54,7 +54,7 @@ fn main() -> ProcessResult<'static, ()> {
         init_simplelog(); // TODO: "normal" logger
     };
 
-    record_start_date();
+    let current_seconds = record_start_date();
 
     let tab = parse_anacrontab(&arguments.anacrontab)?;
     // TODO: now just order jobs
@@ -64,17 +64,24 @@ fn main() -> ProcessResult<'static, ()> {
     }
 
     if arguments.update_only {
-        fake_jobs(&tab.jobs, &arguments.spooldir);
+        fake_jobs(&tab.jobs, &arguments.spooldir, current_seconds);
         return Ok(());
     }
 
-    if !&tab.jobs.is_empty() {
+    let njobs = tab.jobs.len();
+
+    if njobs > 0 {
         explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
     }
 
-    // go over jobs and run them
+    set_signal_handling();
 
-    let njobs = 2; // TODO
+    tab.jobs.into_iter().for_each(|job| {
+        xsleep(time_till(current_seconds, job.delay as u64, arguments.now));
+        launch_job(job);
+    });
+
+    wait_children();
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
