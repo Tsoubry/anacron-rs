@@ -1,4 +1,5 @@
 use std::fs::read_to_string;
+use nix::unistd::Pid;
 
 use log::warn;
 
@@ -35,6 +36,7 @@ pub struct Job {
     pub delay: u32,
     pub identifier: String,
     pub command: String,
+    pub pid: Option<Pid>
 }
 
 #[derive(Debug)]
@@ -140,6 +142,7 @@ fn parse_job(line: &str) -> Option<Job> {
                                 delay,
                                 identifier: id_raw.to_string(),
                                 command: full_command,
+                                pid: None,
                             });
                         }
                     }

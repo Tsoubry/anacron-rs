@@ -1,4 +1,4 @@
-use log::info;
+use log::{info, debug};
 use std::time::{Duration, SystemTime};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -6,6 +6,9 @@ use signal_hook::consts::signal::*;
 use signal_hook::flag;
 use std::thread::sleep;
 use chrono::{Local, TimeZone};
+
+use nix::unistd::Pid;
+use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
 
 use crate::{
     gregor::get_current_date,
@@ -53,7 +56,7 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
 }
 
 pub fn set_signal_handling() {
-    let signals = vec![SIGALRM, SIGCHLD, SIGUSR1];
+    let signals = [SIGALRM, SIGCHLD, SIGUSR1];
     for &sig in &signals {
         flag::register(sig, Arc::new(AtomicBool::new(false)))
             .expect("Failed to set signal handler");
@@ -69,26 +72,40 @@ fn wait_signal() {
     }
 }
 
-pub fn wait_children() {
-    // while running_jobs() > 0 {
-    //     wait_signal();
-    //     if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-    //         tend_children();
-    //     }
-    //     if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
-    //         orderly_termination();
-    //     }
-    // }
+pub fn wait_jobs(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
+
+    while *running_jobs > 0 {
+        wait_signal();
+        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
+            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month);
+        }
+        if GOT_SIGUSR1.load(Ordering::Relaxed) {
+            orderly_termination(running_jobs);
+        }
+    }
+
 }
 
-fn orderly_termination() -> ProcessResult<'static, ()> {
-    println!("Received SIGUSR1");
-    wait_children();
-    println!("Exited");
+pub fn wait_children(running_jobs: &mut usize) {
+    while *running_jobs > 0 {
+        wait_signal();
+        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
+            // tend_children(); TODO
+        }
+        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
+            debug!("Received SIGUSR1");
+        }
+    }
+}
+
+fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<'static, ()> {
+    debug!("Received SIGUSR1");
+    wait_children(running_jobs);
+    debug!("Exited");
     Ok(())
 }
 
-pub fn xsleep(n: u64) {
+pub fn xsleep(n: u64, running_jobs: &mut usize) {
     if n == 0 {
         return;
     }
@@ -96,16 +113,14 @@ pub fn xsleep(n: u64) {
     while start.elapsed().unwrap().as_secs() < n {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-            tend_children();
+            // tend_children(); // TODO
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
-            orderly_termination();
+            orderly_termination(running_jobs);
         }
     }
     GOT_SIGALRM.store(false, Ordering::Relaxed);
 }
-
-
 
 pub fn time_till(start_sec: u64, delay: u64, now: bool) -> u64 {
 
@@ -121,6 +136,55 @@ pub fn time_till(start_sec: u64, delay: u64, now: bool) -> u64 {
     job_time - start_sec
 }
 
-pub fn launch_job(job: Job) {
+fn xwait(pid: Pid) -> Option<i32> {
+    // Check if the child process has finished, returning its exit status if it has
+    match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
+        Ok(WaitStatus::Exited(_, status)) => Some(status),
+        Ok(WaitStatus::Signaled(_, signal, _)) => todo!(), // Some(-signal as i32),
+        Ok(_) => None, // Still running
+        Err(err) => {
+            eprintln!("waitpid() error: {}", err);
+            None
+        }
+    }
+}
+
+fn tend_job(job: &mut Job, status: i32, running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
+    
+    let fd = open_timestamp_file(spooldir, &job.identifier);
+    update_timestamp_file(fd, year, month, day_of_month);
+
+    if status == 0 {
+        info!("Job `{}` terminated", &job.identifier)
+    } else if status > 0 {
+        info!("Job `{}` terminated (exit status: {})", &job.identifier, status)
+    } else {
+        info!(
+            "Job `{}` terminated due to signal {}",
+            &job.identifier, -status
+        )
+    };
+
+    job.pid = None;
+    
+    *running_jobs -= 1;
+
+}
+
+fn tend_children(job_array: &mut [Job], running_jobs: &mut usize, spooldir: &str, year: i32, month: u32, day_of_month: u32) {
+    // Handles SIGCHLD and cleans up zombie processes
+    for job in job_array.iter_mut() {
+        if let Some(pid) = job.pid {
+            if let Some(status) = xwait(pid) {
+                tend_job(job, status, running_jobs, spooldir, year, month, day_of_month);
+            }
+        }
+    }
+}
+
+pub fn launch_job(job: Job, running_jobs: &mut usize) {
     // TODO
+
+    *running_jobs += 1;
+
 }
