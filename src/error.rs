@@ -28,9 +28,11 @@ impl std::fmt::Debug for CriticalError<'_> {
                     f,
                     "anacron: invalid option: {e_val}\ntype: `anacron -h' for more information"
                 )
-            },
+            }
             CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRunError(cmd) => write!(f, "An error occurred when trying to run the command: {cmd}!"),
+            CriticalError::ProgramRunError(cmd) => {
+                write!(f, "An error occurred when trying to run the command: {cmd}!")
+            }
         }
     }
 }
