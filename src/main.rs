@@ -80,14 +80,14 @@ fn main() -> ProcessResult<'static, ()> {
 
     // TODO: everything needs to be redesigned, tend_children problem and mutable in nested loops with weird references.
 
-    tab.jobs.into_iter().for_each(|job| {
+    tab.jobs.into_iter().for_each(|mut job| {
         xsleep(time_till(current_seconds, job.delay as u64, arguments.now), &mut running_jobs);
 
         if arguments.serialize {
             // TODO wait_jobs()
         };
 
-        launch_job(job, &mut running_jobs);
+        launch_job(job, &mut running_jobs); // TODO: result handling
     });
 
     wait_children(&mut running_jobs);
