@@ -191,3 +191,39 @@ pub fn parse_anacrontab<'a>(path: &'a str) -> ProcessResult<'a, Anacrontab> {
 
     Ok(tab)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_anacrontab() {
+        let anacrontab2 = parse_anacrontab("anacrontab2");
+        assert!(anacrontab2.is_ok());
+
+        if let Ok(tab2) = anacrontab2 {
+            assert_eq!(tab2.shell, Some(String::from("/bin/sh")));
+            assert_eq!(
+                tab2.path,
+                Some(String::from(
+                    "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+                ))
+            );
+            assert_eq!(tab2.home, Some(String::from("/root")));
+            assert_eq!(tab2.logname, Some(String::from("root")));
+            assert_eq!(tab2.random_delay, Some(30));
+            assert_eq!(tab2.start_hours, Some(6));
+            assert_eq!(tab2.start_hours_end, Some(14));
+            assert_eq!(tab2.preferred_hour, Some(10));
+
+            assert_eq!(tab2.jobs.len(), 3);
+        };
+
+        let wrongtab = parse_anacrontab("wrongtab");
+        assert!(wrongtab.is_ok());
+
+        if let Ok(tab3) = wrongtab {
+            assert!(tab3.jobs.is_empty());
+        };
+    }
+}
