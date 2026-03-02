@@ -3,8 +3,8 @@ mod error;
 mod gregor;
 mod logging;
 mod ops;
-mod tabfile;
 mod scheduling;
+mod tabfile;
 
 use std::{
     process,
@@ -17,10 +17,10 @@ use log::{debug, info};
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
-use tabfile::parse_anacrontab;
 use scheduling::{
     explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, wait_jobs, xsleep,
 };
+use tabfile::parse_anacrontab;
 
 use crate::error::{CriticalError, ProcessResult};
 

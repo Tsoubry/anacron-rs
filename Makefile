@@ -2,7 +2,7 @@
 
 CARGO = cargo
 
-.PHONY: all fmt build release clean
+.PHONY: all fmt build release clean test
 
 all: release
 
@@ -17,3 +17,6 @@ release:
 
 clean:
 	@$(CARGO) clean
+
+test:
+	@$(CARGO) test
