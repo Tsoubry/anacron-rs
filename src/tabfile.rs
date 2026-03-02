@@ -5,7 +5,7 @@ use nix::unistd::Pid;
 
 use crate::error::{CriticalError, ProcessResult};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Period {
     Days(u32),
     Daily,
@@ -30,7 +30,7 @@ impl TryFrom<&str> for Period {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Job {
     pub period: Period,
     pub delay: u32,
@@ -195,6 +195,37 @@ pub fn parse_anacrontab<'a>(path: &'a str) -> ProcessResult<'a, Anacrontab> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parsejob() {
+        let jobs_results = [
+            (
+                "7	10	cron.weekly	run-parts --report /etc/cron.weekly",
+                Some(Job {
+                    period: Period::Days(7),
+                    delay: 10,
+                    identifier: String::from("cron.weekly"),
+                    command: String::from("run-parts --report /etc/cron.weekly"),
+                    pid: None,
+                }),
+            ),
+            (
+                "@monthly	15	cron.monthly	run-parts --report /etc/cron.monthly",
+                Some(Job {
+                    period: Period::Monthly,
+                    delay: 15,
+                    identifier: String::from("cron.monthly"),
+                    command: String::from("run-parts --report /etc/cron.monthly"),
+                    pid: None,
+                }),
+            ),
+            ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
+        ];
+
+        for (raw_job, result) in jobs_results {
+            assert_eq!(parse_job(raw_job), result);
+        }
+    }
 
     #[test]
     fn test_anacrontab() {
