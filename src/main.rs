@@ -24,8 +24,7 @@ use tabfile::parse_anacrontab;
 
 use crate::error::{CriticalError, ProcessResult};
 
-// TODO: check possibility of no_std + small allocator?
-// For max compatibility when using libc: compile with musl, with larger binary as result
+// TODO: check possibility of using small allocator?
 
 fn main() -> ProcessResult<'static, ()> {
     let now_ms = SystemTime::now()
@@ -43,7 +42,11 @@ fn main() -> ProcessResult<'static, ()> {
         return Ok(());
     }
 
-    // TODO: figure out how to avoid duplicate anacron daemons
+    // TODO: figure out how to avoid duplicate anacron **daemons** (not anacron processes).
+    // There should be a lock on the jobruns (at timestamp level), see lock_file.
+    // But I'm not sure this avoids all problems.
+    
+    // TODO: Forking/daemonize might not be the best idea. Maybe in the future there is a better way.
 
     if !arguments.no_daemon && !arguments.test {
         debug!("Moving process to the background.");
