@@ -199,7 +199,7 @@ fn tend_children(
     }
 }
 
-pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
+pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<'static, ()> {
     let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
     // TODO: setup_env(jr);
@@ -208,7 +208,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
         match fork().map_err(|_| CriticalError::ForkError)? {
             ForkResult::Child => {
                 // TODO: in_background = 1;
-                run_job(job);
+                run_job(job)?;
                 return Ok(());
             }
             ForkResult::Parent { child: _ } => {

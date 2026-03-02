@@ -4,15 +4,16 @@ version = "3.0.0"
 edition = "2024"
 
 [dependencies]
-chrono = { version = "0.4.40", default-features = false, features = ["clock"] }
-log = "0.4.26"
-syslog = "7.0.0"
+chrono = { version = "0.4.44", default-features = false, features = ["clock"] }
+log = "0.4.29"
+syslog = "7.0"
 getargs = "0.5.0"
-argv = "0.1.12"
-nix = { version = "0.29", default-features = false, features = ["process", "user", "fs", "hostname"]}
+argv = "0.1.13"
+nix = { version = "0.31.2", default-features = false, features = ["process", "user", "fs", "hostname"]}
 # libc = "0.2.170"
-rand = { version = "0.9.0", default-features = false, features = ["small_rng"] }
-signal-hook = "0.3.17"
+#TODO: not clear which rand feature to use
+rand = { version = "0.10.0", default-features = false, features = ["sys_rng"] }
+signal-hook = "0.4.3"
 
 [[bin]]
 name = "anacron"

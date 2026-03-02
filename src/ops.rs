@@ -32,13 +32,13 @@ pub fn open_timestamp_file(spooldir: &str, ident: &str) -> OwnedFd {
     let fd = OwnedFd::try_from(file).unwrap(); // TODO: no unwrap
 
     // Set close-on-exec flag
-    if let Err(e) = fcntl(fd.as_raw_fd(), FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
+    if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
         eprintln!("Failed to set close-on-exec flag for {}: {}", path.display(), e);
         process::exit(1); // TODO: I don't think this process exit is a good idea.
     }
 
     // Change ownership to current user and group
-    if fchown(fd.as_raw_fd(), Some(getuid()), Some(getgid())).is_err() {
+    if fchown(&fd, Some(getuid()), Some(getgid())).is_err() {
         eprintln!("Can't chown timestamp file {}", path.display());
         process::exit(1);
     }

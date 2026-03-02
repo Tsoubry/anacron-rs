@@ -82,7 +82,7 @@ fn main() -> ProcessResult<'static, ()> {
 
     // TODO: everything needs to be redesigned, tend_children problem and mutable in nested loops with weird references.
 
-    tab.jobs.into_iter().for_each(|mut job| {
+    tab.jobs.into_iter().for_each(|job| {
         xsleep(
             time_till(current_seconds, job.delay as u64, arguments.now),
             &mut running_jobs,
