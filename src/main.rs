@@ -45,7 +45,7 @@ fn main() -> ProcessResult<'static, ()> {
     // TODO: figure out how to avoid duplicate anacron **daemons** (not anacron processes).
     // There should be a lock on the jobruns (at timestamp level), see lock_file.
     // But I'm not sure this avoids all problems.
-    
+
     // TODO: Forking/daemonize might not be the best idea. Maybe in the future there is a better way.
 
     if !arguments.no_daemon && !arguments.test {
@@ -61,7 +61,8 @@ fn main() -> ProcessResult<'static, ()> {
 
     let current_seconds = record_start_date();
 
-    let tab = parse_anacrontab(&arguments.anacrontab)?;
+    let tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+
     // TODO: now just order jobs
 
     if arguments.test {
@@ -76,6 +77,8 @@ fn main() -> ProcessResult<'static, ()> {
     let njobs = tab.jobs.len();
 
     if njobs > 0 {
+        // FIXME: is this only for when positional job arguments are shown? Or always, including "*" (equal to no
+        // positionals added)?
         explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
     }
 
