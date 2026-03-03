@@ -1,6 +1,6 @@
 use std::{
     fs::{File, OpenOptions, Permissions, set_permissions},
-    io::Write,
+    io::{Read, Write},
     os::unix::{
         fs::{OpenOptionsExt, PermissionsExt},
         io::{AsRawFd, OwnedFd},
@@ -57,10 +57,30 @@ pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
+#[derive(Debug)]
+pub struct Timestamp {
+    pub year: i32,
+    pub month: u32,
+    pub day_of_month: u32,
+}
+
 pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
     let mut file = File::from(fd);
 
     file.set_len(0).unwrap(); // Truncate the file to overwrite existing contents
 
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
+}
+
+pub fn read_timestamp_file(fd: OwnedFd) -> Timestamp {
+    let mut file = File::from(fd);
+    let mut buf = [0u8; 8];
+
+    file.read(&mut buf[..]).expect("Couldn't read file");
+
+    Timestamp {
+        year: i32::from_le_bytes(buf[0..4].try_into().expect("slice len 4")),
+        month: u16::from_le_bytes(buf[4..6].try_into().expect("slice len 2")) as u32,
+        day_of_month: u16::from_le_bytes(buf[6..8].try_into().expect("slice len 2")) as u32,
+    }
 }

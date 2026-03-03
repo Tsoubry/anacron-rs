@@ -17,15 +17,30 @@ use nix::{
 use signal_hook::{consts::signal::*, flag};
 
 use crate::{
+    cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::get_current_date,
-    ops::{open_timestamp_file, update_timestamp_file},
+    ops::{Timestamp, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::Job,
 };
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
+
+pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
+    let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
+
+    let Timestamp {
+        year,
+        month,
+        day_of_month,
+    } = read_timestamp_file(fd);
+
+    // Is it too early?
+
+    todo!()
+}
 
 pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) {
     // no locking needed

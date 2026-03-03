@@ -46,9 +46,7 @@ fn main() -> ProcessResult<'static, ()> {
     // There should be a lock on the jobruns (at timestamp level), see lock_file.
     // But I'm not sure this avoids all problems.
 
-    // TODO: Forking/daemonize might not be the best idea. Maybe in the future there is a better way.
-
-    if !arguments.no_daemon && !arguments.test {
+    if !arguments.no_daemon && !arguments.testing_only {
         debug!("Moving process to the background.");
         init_syslog();
         // SAFETY: should be ok due to:
@@ -62,11 +60,11 @@ fn main() -> ProcessResult<'static, ()> {
     let current_seconds = record_start_date();
 
     let mut tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
-    tab.sort_jobs(arguments.now);
+    tab.arrange_jobs(&arguments);
 
-    // TODO: Lock the jobs!
+    // TODO: jobs are now modified, check if no issues because of that later on
 
-    if arguments.test {
+    if arguments.testing_only {
         return Ok(());
     }
 

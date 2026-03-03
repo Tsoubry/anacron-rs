@@ -3,7 +3,11 @@ use std::{cmp::Ordering, fs::read_to_string};
 use log::warn;
 use nix::unistd::Pid;
 
-use crate::error::{CriticalError, ProcessResult};
+use crate::{
+    cli::CliArgs,
+    error::{CriticalError, ProcessResult},
+    scheduling::consider_job,
+};
 
 #[derive(Debug, PartialEq)]
 pub enum Period {
@@ -71,7 +75,15 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn sort_jobs(&mut self, now: bool) {
+    pub fn arrange_jobs(&mut self, cli_args: &CliArgs) {
+        self.jobs.retain(|job| {
+            job.arg_num != -1 && (cli_args.update_only || cli_args.testing_only || consider_job(&job, cli_args))
+        });
+
+        self.sort_jobs(cli_args.now);
+    }
+
+    fn sort_jobs(&mut self, now: bool) {
         self.jobs
             .sort_unstable_by(|job1, job2| execution_order(job1, job2, now));
     }
