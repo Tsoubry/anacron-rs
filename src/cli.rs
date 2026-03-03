@@ -16,7 +16,7 @@ pub struct CliArgs<'a> {
     pub quiet: bool,
     pub update_only: bool,
     pub anacrontab: &'a str,
-    pub test: bool,
+    pub testing_only: bool,
     pub spooldir: &'a str,
     pub quick_exit: bool,
     pub jobs: Option<Vec<&'a str>>,
@@ -32,7 +32,7 @@ impl Default for CliArgs<'_> {
             quiet: false,
             update_only: false,
             anacrontab: "/etc/anacrontab", // TODO: ensure directory exists
-            test: false,
+            testing_only: false,
             spooldir: "/var/spool/anacron", // TODO: ensure directory exists
             quick_exit: false,
             jobs: None,
@@ -69,7 +69,7 @@ impl<'a> CliArgs<'a> {
                     print_version();
                     cli_args.quick_exit = true;
                 }
-                Opt::Short('T') => cli_args.test = true,
+                Opt::Short('T') => cli_args.testing_only = true,
                 Opt::Short('S') => {
                     if let Ok(value) = opts.value() {
                         cli_args.spooldir = value;
@@ -80,7 +80,6 @@ impl<'a> CliArgs<'a> {
         }
 
         if !opts.is_empty() {
-            // TODO: avoid collect if possible
             cli_args.jobs = Some(opts.positionals().collect())
         }
         Ok(cli_args)
