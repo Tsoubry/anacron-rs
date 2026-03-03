@@ -37,6 +37,8 @@ pub struct Job {
     pub identifier: String,
     pub command: String,
     pub pid: Option<Pid>,
+    pub arg_num: isize,
+    pub tab_line: usize,
 }
 
 #[derive(Debug)]
@@ -126,7 +128,7 @@ fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
     false
 }
 
-fn parse_job(line: &str) -> Option<Job> {
+fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>) -> Option<Job> {
     let mut split_job = line.split_whitespace();
 
     if let Some(period_raw) = split_job.next() {
@@ -137,12 +139,21 @@ fn parse_job(line: &str) -> Option<Job> {
                         let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
                         if let Ok(delay) = delay_raw.parse() {
+                            let arg_num = job_args
+                                .as_ref()
+                                .map(|jobs| jobs.iter().position(|i| *i == id_raw))
+                                .flatten()
+                                .and_then(|x| isize::try_from(x).ok())
+                                .unwrap_or(-1);
+
                             return Some(Job {
                                 period,
                                 delay,
                                 identifier: id_raw.to_string(),
                                 command: full_command,
                                 pid: None,
+                                arg_num,
+                                tab_line,
                             });
                         }
                     }
@@ -154,7 +165,7 @@ fn parse_job(line: &str) -> Option<Job> {
     None
 }
 
-pub fn parse_anacrontab<'a>(path: &'a str) -> ProcessResult<'a, Anacrontab> {
+pub fn parse_anacrontab<'a>(path: &'a str, job_args: &Option<Vec<&'a str>>) -> ProcessResult<'a, Anacrontab> {
     // read in everything all at once on purpose. No point to use a bufreader
     let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path))?;
 
@@ -173,8 +184,9 @@ pub fn parse_anacrontab<'a>(path: &'a str) -> ProcessResult<'a, Anacrontab> {
     input
         .lines()
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
-        .filter_map(|line| {
-            if let Some(job) = parse_job(line) {
+        .enumerate()
+        .filter_map(|(idx, line)| {
+            if let Some(job) = parse_job(line, idx, job_args) {
                 tab.jobs.push(job);
                 return None;
             } else {
@@ -207,6 +219,8 @@ mod tests {
                     identifier: String::from("cron.weekly"),
                     command: String::from("run-parts --report /etc/cron.weekly"),
                     pid: None,
+                    arg_num: -1,
+                    tab_line: 0,
                 }),
             ),
             (
@@ -217,19 +231,25 @@ mod tests {
                     identifier: String::from("cron.monthly"),
                     command: String::from("run-parts --report /etc/cron.monthly"),
                     pid: None,
+                    arg_num: -1,
+                    tab_line: 0,
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
         ];
 
+        let job_args: Option<Vec<&str>> = None;
+
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job), result);
+            assert_eq!(parse_job(raw_job, 0, &job_args), result);
         }
     }
 
     #[test]
     fn test_anacrontab() {
-        let anacrontab2 = parse_anacrontab("anacrontab2");
+        let job_args: Option<Vec<&str>> = None;
+
+        let anacrontab2 = parse_anacrontab("anacrontab2", &job_args);
         assert!(anacrontab2.is_ok());
 
         if let Ok(tab2) = anacrontab2 {
@@ -250,7 +270,7 @@ mod tests {
             assert_eq!(tab2.jobs.len(), 3);
         };
 
-        let wrongtab = parse_anacrontab("wrongtab");
+        let wrongtab = parse_anacrontab("wrongtab", &job_args);
         assert!(wrongtab.is_ok());
 
         if let Ok(tab3) = wrongtab {

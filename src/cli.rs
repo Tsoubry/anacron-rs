@@ -80,6 +80,7 @@ impl<'a> CliArgs<'a> {
         }
 
         if !opts.is_empty() {
+            // TODO: avoid collect if possible
             cli_args.jobs = Some(opts.positionals().collect())
         }
         Ok(cli_args)
