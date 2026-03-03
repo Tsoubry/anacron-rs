@@ -57,10 +57,6 @@ fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
     return job1.tab_line.cmp(&job2.tab_line);
 }
 
-pub fn sort_jobs(jobs: &mut Vec<Job>) {
-    jobs.sort_unstable_by(|job1, job2| execution_order(job1, job2, false));
-}
-
 #[derive(Debug)]
 pub struct Anacrontab {
     pub shell: Option<String>,
@@ -72,6 +68,13 @@ pub struct Anacrontab {
     pub start_hours_end: Option<u32>,
     pub preferred_hour: Option<u32>,
     pub jobs: Vec<Job>,
+}
+
+impl Anacrontab {
+    pub fn sort_jobs(&mut self, now: bool) {
+        self.jobs
+            .sort_unstable_by(|job1, job2| execution_order(job1, job2, now));
+    }
 }
 
 fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
@@ -227,6 +230,8 @@ pub fn parse_anacrontab<'a>(path: &'a str, job_args: &Option<Vec<&'a str>>) -> P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // TODO: test sort_jobs
 
     #[test]
     fn test_parsejob() {

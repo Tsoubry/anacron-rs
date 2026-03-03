@@ -17,10 +17,12 @@ use log::{debug, info};
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
-use scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep};
-use tabfile::{parse_anacrontab, sort_jobs};
 
-use crate::error::{CriticalError, ProcessResult};
+use crate::{
+    error::{CriticalError, ProcessResult},
+    scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep},
+    tabfile::parse_anacrontab,
+};
 
 // TODO: check possibility of using small allocator?
 
@@ -60,7 +62,7 @@ fn main() -> ProcessResult<'static, ()> {
     let current_seconds = record_start_date();
 
     let mut tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
-    sort_jobs(&mut tab.jobs);
+    tab.sort_jobs(arguments.now);
 
     // TODO: Lock the jobs!
 
