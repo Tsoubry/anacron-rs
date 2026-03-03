@@ -246,6 +246,55 @@ mod tests {
     }
 
     #[test]
+    fn test_parsejob_args() {
+        let jobs_results = [
+            (
+                "7	10	cron.weekly	run-parts --report /etc/cron.weekly",
+                Some(Job {
+                    period: Period::Days(7),
+                    delay: 10,
+                    identifier: String::from("cron.weekly"),
+                    command: String::from("run-parts --report /etc/cron.weekly"),
+                    pid: None,
+                    arg_num: -1,
+                    tab_line: 0,
+                }),
+            ),
+            (
+                "@monthly	15	cron.monthly	run-parts --report /etc/cron.monthly",
+                Some(Job {
+                    period: Period::Monthly,
+                    delay: 15,
+                    identifier: String::from("cron.monthly"),
+                    command: String::from("run-parts --report /etc/cron.monthly"),
+                    pid: None,
+                    arg_num: -1,
+                    tab_line: 0,
+                }),
+            ),
+            ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
+            (
+                "@daily	15	custom	run-parts --report /etc/cron.monthly",
+                Some(Job {
+                    period: Period::Daily,
+                    delay: 15,
+                    identifier: String::from("custom"),
+                    command: String::from("run-parts --report /etc/cron.monthly"),
+                    pid: None,
+                    arg_num: 1,
+                    tab_line: 0,
+                }),
+            ),
+        ];
+
+        let job_args: Option<Vec<&str>> = Some(vec!["other", "custom"]);
+
+        for (raw_job, result) in jobs_results {
+            assert_eq!(parse_job(raw_job, 0, &job_args), result);
+        }
+    }
+
+    #[test]
     fn test_anacrontab() {
         let job_args: Option<Vec<&str>> = None;
 
