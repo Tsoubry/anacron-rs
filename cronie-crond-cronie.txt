@@ -63,29 +63,6 @@ endif
 ================================================
 File: anacron/global.h
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
 
 #ifndef _ANACRON_GLOBAL_H
 #define _ANACRON_GLOBAL_H
@@ -232,30 +209,6 @@ void launch_job(job_rec *jr);
 ================================================
 File: anacron/gregor.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 #include <limits.h>
 #include <time.h>
@@ -418,30 +371,6 @@ days_this_year (void)
 ================================================
 File: anacron/gregor.h
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 int day_num(int year, int month, int day);
 int days_last_month (void);
@@ -453,30 +382,6 @@ int days_this_year (void);
 ================================================
 File: anacron/lock.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 /* Lock and timestamp management
  */
@@ -675,30 +580,6 @@ fake_job(job_rec *jr)
 ================================================
 File: anacron/log.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 /* Error logging
  *
@@ -910,29 +791,6 @@ xdebug_e(const char *fmt, ...)
 ================================================
 File: anacron/main.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
 
 #include "config.h"
 
@@ -1432,29 +1290,6 @@ main(int argc, char *argv[])
 ================================================
 File: anacron/matchrx.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 #include <stdio.h>
 #include <regex.h>
@@ -1529,29 +1364,6 @@ match_rx(const char *rx, char *string, unsigned int n_sub,  /* char **substrings
 ================================================
 File: anacron/matchrx.h
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 int match_rx(const char *rx, char *string,
 	     unsigned int n_sub, /* char **substrings */...);
@@ -1560,30 +1372,6 @@ int match_rx(const char *rx, char *string,
 ================================================
 File: anacron/readtab.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-    Copyright (C) 2004  Pascal Hakim <pasc@redellipse.net>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 /*  /etc/anacrontab parsing, and job sorting
  */
@@ -2016,29 +1804,6 @@ arrange_jobs(void)
 ================================================
 File: anacron/runjob.c
 ================================================
-/*
-    Anacron - run commands periodically
-    Copyright (C) 1998  Itai Tzur <itzur@actcom.co.il>
-    Copyright (C) 1999  Sean 'Shaleh' Perry <shaleh@debian.org>
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along
-    with this program; if not, write to the Free Software Foundation, Inc.,
-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
- 
-    The GNU General Public License can also be found in the file
-    `COPYING' that comes with the Anacron source distribution.
-*/
-
 
 #include <errno.h>
 #include <unistd.h>
@@ -2457,5 +2222,3 @@ tend_children(void)
 	j++;
     }
 }
-
-

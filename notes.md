@@ -13,6 +13,10 @@ Instructions are there.
 3. Then run make and make install.
 
 
+## Decisions
+
+- Go for full backwards compatiblity with the exact same behavior or do you recreate it?
+
 ## Code Conversion
 
 ### Quicksort for Sorting the Jobs

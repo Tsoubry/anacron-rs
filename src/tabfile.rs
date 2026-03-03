@@ -1,4 +1,4 @@
-use std::fs::read_to_string;
+use std::{cmp::Ordering, fs::read_to_string};
 
 use log::warn;
 use nix::unistd::Pid;
@@ -39,6 +39,26 @@ pub struct Job {
     pub pid: Option<Pid>,
     pub arg_num: isize,
     pub tab_line: usize,
+}
+
+// Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
+// Follow the same methodology as the original anacron
+fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
+    let mut ord = job1.arg_num.cmp(&job2.arg_num);
+    if ord != Ordering::Equal && now {
+        return ord;
+    }
+
+    ord = job1.delay.cmp(&job2.delay);
+    if ord != Ordering::Equal {
+        return ord;
+    }
+
+    return job1.tab_line.cmp(&job2.tab_line);
+}
+
+pub fn sort_jobs(jobs: &mut Vec<Job>) {
+    jobs.sort_unstable_by(|job1, job2| execution_order(job1, job2, false));
 }
 
 #[derive(Debug)]

@@ -17,10 +17,8 @@ use log::{debug, info};
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng, rngs::SmallRng};
-use scheduling::{
-    explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, wait_jobs, xsleep,
-};
-use tabfile::parse_anacrontab;
+use scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep};
+use tabfile::{parse_anacrontab, sort_jobs};
 
 use crate::error::{CriticalError, ProcessResult};
 
@@ -61,9 +59,10 @@ fn main() -> ProcessResult<'static, ()> {
 
     let current_seconds = record_start_date();
 
-    let tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+    let mut tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+    sort_jobs(&mut tab.jobs);
 
-    // TODO: now just order jobs
+    // TODO: Lock the jobs!
 
     if arguments.test {
         return Ok(());
