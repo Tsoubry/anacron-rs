@@ -8,7 +8,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use chrono::{Local, TimeZone};
+use chrono::{Days, Local, TimeZone};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
@@ -17,11 +17,12 @@ use nix::{
 use signal_hook::{consts::signal::*, flag};
 
 use crate::{
+    DAY_NOW,
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::get_current_date,
-    ops::{Timestamp, lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
-    tabfile::Job,
+    gregor::{day_num, get_current_date},
+    ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
+    tabfile::{Job, Period},
 };
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
@@ -32,13 +33,44 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
     let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
 
     // Is it too early?
-    if let Ok(Timestamp {
-        year,
-        month,
-        day_of_month,
-    }) = read_timestamp_file(&fd)
+    if let Ok(buf) = read_timestamp_file(&fd)
         && !cli_args.force
     {
+        let day_number = {
+            if let Ok(year_bytes) = buf[0..4].try_into()
+                && let Ok(month_bytes) = buf[4..6].try_into()
+                && let Ok(day_of_month_bytes) = buf[6..8].try_into()
+            {
+                day_num(
+                    i32::from_le_bytes(year_bytes),
+                    i32::from_le_bytes(month_bytes),
+                    i32::from_le_bytes(day_of_month_bytes),
+                )
+            } else {
+                0
+            }
+        };
+
+        let day_delta_checked = DAY_NOW
+            .get()
+            .expect("Can't get seconds, this should never happen!")
+            .checked_sub(day_number as u64);
+
+        let period_days = match job.period {
+            Period::Days(days) => days,
+            _ => 0,
+        };
+
+        // if day_delta is negative, we assume there was a clock skew
+        // and re-run any affected jobs
+        // otherwise we check if the job's time has come
+        if let Some(day_delta) = day_delta_checked
+            && day_delta < (period_days as u64)
+        {
+            // yes, skip job
+            return false;
+        }
+
         todo!()
     };
 
@@ -48,7 +80,6 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
     };
 
     // didn't get lock
-    // TODO: close file descriptor (still necessary?)
     info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
     return false;
 }
