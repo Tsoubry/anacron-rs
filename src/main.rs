@@ -8,6 +8,7 @@ mod tabfile;
 
 use std::{
     process,
+    sync::OnceLock,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -24,17 +25,26 @@ use crate::{
     tabfile::parse_anacrontab,
 };
 
+pub static DAY_NOW: OnceLock<u64> = OnceLock::new();
+
 // TODO: check possibility of using small allocator?
 
 fn main() -> ProcessResult<'static, ()> {
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_micros() as u64; // safe to downcast
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
-    let pid = process::id() as u64;
+    let now_seconds = now.as_secs();
 
-    let rng = SmallRng::seed_from_u64(pid + now_ms);
+    std::thread::spawn(move || {
+        DAY_NOW
+            .set(now_seconds)
+            .expect("Can't set seconds, this should never happen!");
+    })
+    .join()
+    .map_err(|_| CriticalError::ThreadError)?;
+
+    let pid = process::id();
+
+    let rng = SmallRng::seed_from_u64(pid as u64 + (now.as_millis() as u64)); // safe to downcast
 
     let arguments = CliArgs::parse(argv::iter())?;
 

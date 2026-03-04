@@ -57,13 +57,6 @@ pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
-#[derive(Debug)]
-pub struct Timestamp {
-    pub year: i32,
-    pub month: u32,
-    pub day_of_month: u32,
-}
-
 pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
     let mut file = File::from(fd);
 
@@ -72,7 +65,7 @@ pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
 }
 
-pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<Timestamp> {
+pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
     let cloned_fd = fd.try_clone()?;
 
     let mut file = File::from(cloned_fd);
@@ -80,11 +73,5 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<Timestamp> {
 
     file.read(&mut buf[..])?;
 
-    let ts = Timestamp {
-        year: i32::from_le_bytes(buf[0..4].try_into().expect("slice len 4")),
-        month: u16::from_le_bytes(buf[4..6].try_into().expect("slice len 2")) as u32,
-        day_of_month: u16::from_le_bytes(buf[6..8].try_into().expect("slice len 2")) as u32,
-    };
-
-    Ok(ts)
+    Ok(buf)
 }
