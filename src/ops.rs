@@ -1,6 +1,6 @@
 use std::{
     fs::{File, OpenOptions, Permissions, set_permissions},
-    io::{Read, Write},
+    io::{self, Read, Write},
     os::unix::{
         fs::{OpenOptionsExt, PermissionsExt},
         io::{AsRawFd, OwnedFd},
@@ -72,15 +72,19 @@ pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
 }
 
-pub fn read_timestamp_file(fd: OwnedFd) -> Timestamp {
-    let mut file = File::from(fd);
+pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<Timestamp> {
+    let cloned_fd = fd.try_clone()?;
+
+    let mut file = File::from(cloned_fd);
     let mut buf = [0u8; 8];
 
-    file.read(&mut buf[..]).expect("Couldn't read file");
+    file.read(&mut buf[..])?;
 
-    Timestamp {
+    let ts = Timestamp {
         year: i32::from_le_bytes(buf[0..4].try_into().expect("slice len 4")),
         month: u16::from_le_bytes(buf[4..6].try_into().expect("slice len 2")) as u32,
         day_of_month: u16::from_le_bytes(buf[6..8].try_into().expect("slice len 2")) as u32,
-    }
+    };
+
+    Ok(ts)
 }

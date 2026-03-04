@@ -20,7 +20,7 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::get_current_date,
-    ops::{Timestamp, open_timestamp_file, read_timestamp_file, update_timestamp_file},
+    ops::{Timestamp, lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::Job,
 };
 
@@ -31,15 +31,26 @@ static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
     let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
 
-    let Timestamp {
+    // Is it too early?
+    if let Ok(Timestamp {
         year,
         month,
         day_of_month,
-    } = read_timestamp_file(fd);
+    }) = read_timestamp_file(&fd)
+        && !cli_args.force
+    {
+        todo!()
+    };
 
-    // Is it too early?
+    // no! try to grab the lock
+    if lock_file(fd) {
+        return true;
+    };
 
-    todo!()
+    // didn't get lock
+    // TODO: close file descriptor (still necessary?)
+    info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
+    return false;
 }
 
 pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) {
