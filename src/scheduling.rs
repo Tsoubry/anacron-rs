@@ -20,7 +20,7 @@ use crate::{
     DAY_NOW,
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::{day_num, get_current_date},
+    gregor::{day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date},
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{Job, Period},
 };
@@ -51,24 +51,49 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
             }
         };
 
-        let day_delta_checked = DAY_NOW
-            .get()
-            .expect("Can't get seconds, this should never happen!")
-            .checked_sub(day_number as u64);
+        let day_delta = DAY_NOW.get().expect("Can't get days, this should never happen!") - day_number;
 
         let period_days = match job.period {
             Period::Days(days) => days,
             _ => 0,
         };
 
-        // if day_delta is negative, we assume there was a clock skew
-        // and re-run any affected jobs
+        // if day_delta is negative, we assume there was a clock skew and re-run any affected jobs
         // otherwise we check if the job's time has come
-        if let Some(day_delta) = day_delta_checked
-            && day_delta < (period_days as u64)
-        {
+        if day_delta >= 0 && day_delta < (period_days as i32) {
             // yes, skip job
             return false;
+        }
+
+        // If it's a named period.
+        if !matches!(job.period, Period::Days(_)) {
+            let period: i32;
+            let bypass: i32;
+
+            match job.period {
+                Period::Monthly => {
+                    period = days_last_month();
+                    bypass = days_this_month();
+                }
+                Period::Yearly => {
+                    period = days_last_year();
+                    bypass = days_this_year();
+                }
+                Period::Daily => {
+                    period = 1;
+                    bypass = 1;
+                }
+                Period::Weekly => {
+                    period = 7;
+                    bypass = 7;
+                }
+                _ => unreachable!(),
+            };
+
+            println!("Checking against {} with {}", day_delta, period);
+            if day_delta < period && day_delta != bypass {
+                return false;
+            }
         }
 
         todo!()
