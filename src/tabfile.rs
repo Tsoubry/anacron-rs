@@ -78,7 +78,8 @@ pub struct Anacrontab {
 impl Anacrontab {
     pub fn arrange_jobs(&mut self, cli_args: &CliArgs) {
         self.jobs.retain(|job| {
-            job.arg_num != -1 && (cli_args.update_only || cli_args.testing_only || consider_job(&job, cli_args))
+            job.arg_num != -1
+                && (cli_args.update_only || cli_args.testing_only || consider_job(&job, cli_args, &self.preferred_hour))
         });
 
         self.sort_jobs(cli_args.now);

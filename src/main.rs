@@ -25,6 +25,7 @@ use crate::{
     tabfile::parse_anacrontab,
 };
 
+pub static START_SECONDS: OnceLock<u64> = OnceLock::new();
 pub static DAY_NOW: OnceLock<i32> = OnceLock::new();
 
 // TODO: check possibility of using small allocator?
@@ -32,9 +33,15 @@ pub static DAY_NOW: OnceLock<i32> = OnceLock::new();
 fn main() -> ProcessResult<'static, ()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
-    let now_days = (now.as_secs() / (24 * 60 * 60)) as i32; // safe downcast
+    // TODO: all wrong timing, should be later and with record_start_date
+    let now_seconds = now.as_secs();
+    let now_days = (now_seconds / (24 * 60 * 60)) as i32; // safe downcast
 
     std::thread::spawn(move || {
+        START_SECONDS
+            .set(now_seconds)
+            .expect("Can't set seconds, this should never happen!");
+
         DAY_NOW
             .set(now_days)
             .expect("Can't set days, this should never happen!");
