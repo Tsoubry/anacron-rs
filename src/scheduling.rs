@@ -29,7 +29,13 @@ static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 
-pub fn consider_job(job: &Job, cli_args: &CliArgs, preferred_hour: &Option<u32>) -> bool {
+pub fn consider_job(
+    job: &Job,
+    cli_args: &CliArgs,
+    preferred_hour: &Option<u32>,
+    start_hours: &Option<u32>,
+    start_hours_end: &Option<u32>,
+) -> bool {
     let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
 
     // Is it too early?
@@ -96,7 +102,6 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs, preferred_hour: &Option<u32>)
             }
         }
 
-        // let jobtime = start_sec + jr->delay * 60;
         let jobtime = START_SECONDS
             .get()
             .expect("Can't get seconds, this should never happen!")
@@ -115,35 +120,25 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs, preferred_hour: &Option<u32>)
             return false;
         }
 
-        todo!()
-
-        // if (!now && range_start != -1 && range_stop != -1 &&
-        // 	(t->tm_hour < range_start || t->tm_hour >= range_stop))
-        // {
-        // 	Debug(("The job `%s' falls out of the %02d:00-%02d:00 hours range, skipping.",
-        // 		jr->ident, range_start, range_stop));
-        // 	xclose (jr->timestamp_fd);
-        // 	return 0;
-        // }
-        //           }
-
-        //           /* no! try to grab the lock */
-        //           if (lock_file(jr->timestamp_fd)) return 1;  /* success */
-
-        //           /* didn't get lock */
-        //           xclose(jr->timestamp_fd);
-        //           explain("Job `%s' locked by another anacron - skipping", jr->ident);
-        //           return 0;
+        if let (Some(start), Some(end)) = (start_hours, start_hours_end)
+            && !cli_args.now
+            && (&ts.hour() < start || &ts.hour() >= end)
+        {
+            debug!(
+                "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
+                &job.identifier, start, end
+            );
+            return false;
+        };
     };
 
     // no! try to grab the lock
     if lock_file(fd) {
         return true;
-    };
-
-    // didn't get lock
-    info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
-    return false;
+    } else {
+        info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
+        return false;
+    }
 }
 
 pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) {
