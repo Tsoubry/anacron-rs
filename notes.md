@@ -21,6 +21,7 @@ Instructions are there.
   - There are some global variables for storing time info. However it is really inconsistent and could cause UB.
   - Do error handling and follow best practices or not?
   - Use unsafe or not?
+  - To Panic or not? The original code uses process::exit(1), but Rust includes panic handling anyway in binary, so what to do?
 
 ## Code Conversion
 
@@ -33,3 +34,8 @@ I could use the original qsort from libc. But that's unsafe and it's still not v
 I can save up about 50kb in binary size when leaving out Chrono: do it or not?
 
 TODO
+
+## Differences with the Original Anacron
+
+- No Sendmail functionality. I thought it was stupid and an old construct.
+It was also mingled together with the actual job running code.
