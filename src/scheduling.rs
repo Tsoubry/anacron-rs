@@ -8,7 +8,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use chrono::{Days, Local, TimeZone, Timelike};
+use chrono::{Local, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},

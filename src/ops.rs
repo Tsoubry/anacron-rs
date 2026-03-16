@@ -3,7 +3,7 @@ use std::{
     io::{self, Read, Write},
     os::unix::{
         fs::{OpenOptionsExt, PermissionsExt},
-        io::{AsRawFd, OwnedFd},
+        io::OwnedFd,
     },
     path::{Path, PathBuf},
     process,

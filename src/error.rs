@@ -9,7 +9,6 @@ pub enum CriticalError<'a> {
     ArgError(Opt<&'a str>),
     NavigateRootError,
     ProgramRunError(String),
-    ThreadError,
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -34,7 +33,6 @@ impl std::fmt::Debug for CriticalError<'_> {
             CriticalError::ProgramRunError(cmd) => {
                 write!(f, "An error occurred when trying to run the command: {cmd}!")
             }
-            CriticalError::ThreadError => write!(f, "Can't spawn another thread!"),
         }
     }
 }
