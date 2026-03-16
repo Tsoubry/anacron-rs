@@ -17,10 +17,12 @@ use nix::{
 use signal_hook::{consts::signal::*, flag};
 
 use crate::{
-    DAY_NOW, START_SECONDS,
-    cli::{self, CliArgs},
+    cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::{day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date},
+    gregor::{
+        day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date, get_current_days,
+        get_current_seconds,
+    },
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{Job, Period},
 };
@@ -57,7 +59,7 @@ pub fn consider_job(
             }
         };
 
-        let day_delta = DAY_NOW.get().expect("Can't get days, this should never happen!") - day_number;
+        let day_delta = get_current_days() - day_number;
 
         let period_days = match job.period {
             Period::Days(days) => days,
@@ -102,10 +104,7 @@ pub fn consider_job(
             }
         }
 
-        let jobtime = START_SECONDS
-            .get()
-            .expect("Can't get seconds, this should never happen!")
-            + job.delay as u64 * 60;
+        let jobtime = get_current_seconds() + job.delay as i64 * 60;
 
         let ts = Local.timestamp_opt(jobtime as i64, 0).unwrap(); // TODO: remove chrono dependeny once possible
 
@@ -151,9 +150,9 @@ pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month
     );
 }
 
-pub fn fake_jobs(jobs: &[Job], spooldir: &str, start_seconds: u64) {
+pub fn fake_jobs(jobs: &[Job], spooldir: &str, start_seconds: i64) {
     jobs.iter().for_each(|job| {
-        let now = Local.timestamp_opt(start_seconds as i64, 0).unwrap(); // getting datetime from seconds should never fail
+        let now = Local.timestamp_opt(start_seconds, 0).unwrap(); // getting datetime from seconds should never fail
         let (year, month, day) = get_current_date(&now);
         fake_job(spooldir, &job.identifier, year, month, day);
     });
@@ -227,12 +226,12 @@ fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<'static, ()> {
     Ok(())
 }
 
-pub fn xsleep(n: u64, running_jobs: &mut usize) {
+pub fn xsleep(n: i64, running_jobs: &mut usize) {
     if n == 0 {
         return;
     }
     let start = SystemTime::now();
-    while start.elapsed().unwrap().as_secs() < n {
+    while start.elapsed().unwrap().as_secs() < n as u64 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             // tend_children(); // TODO
@@ -244,12 +243,12 @@ pub fn xsleep(n: u64, running_jobs: &mut usize) {
     GOT_SIGALRM.store(false, Ordering::Relaxed);
 }
 
-pub fn time_till(start_sec: u64, delay: u64, now: bool) -> u64 {
+pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
     if now {
         return 0;
     }
 
-    let job_time = start_sec + delay * 60;
+    let job_time = start_sec + delay as i64 * 60;
 
     if job_time <= start_sec {
         return 0;

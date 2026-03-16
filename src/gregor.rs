@@ -1,5 +1,10 @@
+use std::sync::OnceLock;
+
 use chrono::{DateTime, Datelike, Local};
 use log::debug;
+
+static START_SECONDS: OnceLock<i64> = OnceLock::new();
+static DAY_NOW: OnceLock<i32> = OnceLock::new();
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -88,11 +93,33 @@ pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
     (now.year(), now.month(), now.day())
 }
 
-pub fn record_start_date() -> u64 {
+pub fn record_start_date() {
     let now: DateTime<Local> = Local::now();
+
+    let now_seconds = now.timestamp();
+    let now_days = (now_seconds / (24 * 60 * 60)) as i32; // safe downcast
+
+    START_SECONDS
+        .set(now_seconds)
+        .expect("Can't set seconds, this should never happen!");
+
+    DAY_NOW
+        .set(now_days)
+        .expect("Can't set days, this should never happen!");
+
+    // TODO: Run get_current_date only once during the duration of the program
     let (year, month, day) = get_current_date(&now);
     debug!("Anacron started on {:04}-{:02}-{:02}", year, month, day);
-    now.timestamp() as u64
+}
+
+pub fn get_current_seconds<'a>() -> &'a i64 {
+    START_SECONDS
+        .get()
+        .expect("Can't get seconds, this should never happen!")
+}
+
+pub fn get_current_days<'a>() -> &'a i32 {
+    DAY_NOW.get().expect("Can't get days, this should never happen!")
 }
 
 #[cfg(test)]
@@ -135,4 +162,6 @@ mod tests {
     fn test_days_this_year() {
         let _ = days_this_year(); // Ensures function runs without panic
     }
+
+    // TODO: add test that record_start_date is similar to what std::time::SystemTime::now() returns
 }
