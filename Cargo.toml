@@ -10,7 +10,6 @@ syslog = "7.0"
 getargs = "0.5.0"
 argv = "0.1.13"
 nix = { version = "0.31.2", default-features = false, features = ["process", "user", "fs", "hostname"]}
-# libc = "0.2.170"
 #TODO: not clear which rand feature to use
 rand = { version = "0.10.0", default-features = false, features = ["sys_rng"] }
 signal-hook = "0.4.3"
@@ -23,5 +22,5 @@ path = "src/main.rs"
 opt-level = "z"        # Optimize for size
 lto = true             # Enable Link-Time Optimization
 codegen-units = 1      # Slower compile, but smaller binary
-panic = "abort"        # Remove unwinding code for panics
+panic = "abort"        # Remove unwinding code for panics. TODO: QUID?
 strip = true           # Removes debug symbols (Cargo 1.64+)
