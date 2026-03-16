@@ -8,7 +8,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use chrono::{Days, Local, TimeZone};
+use chrono::{Days, Local, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
@@ -17,8 +17,8 @@ use nix::{
 use signal_hook::{consts::signal::*, flag};
 
 use crate::{
-    DAY_NOW,
-    cli::CliArgs,
+    DAY_NOW, START_SECONDS,
+    cli::{self, CliArgs},
     error::{CriticalError, ProcessResult},
     gregor::{day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date},
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
@@ -29,7 +29,7 @@ static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 
-pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
+pub fn consider_job(job: &Job, cli_args: &CliArgs, preferred_hour: &Option<u32>) -> bool {
     let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
 
     // Is it too early?
@@ -87,7 +87,7 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
                     period = 7;
                     bypass = 7;
                 }
-                _ => unreachable!(),
+                Period::Days(_) => unreachable!(),
             };
 
             println!("Checking against {} with {}", day_delta, period);
@@ -96,7 +96,44 @@ pub fn consider_job(job: &Job, cli_args: &CliArgs) -> bool {
             }
         }
 
+        // let jobtime = start_sec + jr->delay * 60;
+        let jobtime = START_SECONDS
+            .get()
+            .expect("Can't get seconds, this should never happen!")
+            + job.delay as u64 * 60;
+
+        let ts = Local.timestamp_opt(jobtime as i64, 0).unwrap(); // TODO: remove chrono dependeny once possible
+
+        if let Some(pref_hour) = preferred_hour
+            && !cli_args.now
+            && &ts.hour() != pref_hour
+        {
+            debug!(
+                "The job's {} preferred hour {} was missed, skipping the job.",
+                &job.identifier, pref_hour
+            );
+            return false;
+        }
+
         todo!()
+
+        // if (!now && range_start != -1 && range_stop != -1 &&
+        // 	(t->tm_hour < range_start || t->tm_hour >= range_stop))
+        // {
+        // 	Debug(("The job `%s' falls out of the %02d:00-%02d:00 hours range, skipping.",
+        // 		jr->ident, range_start, range_stop));
+        // 	xclose (jr->timestamp_fd);
+        // 	return 0;
+        // }
+        //           }
+
+        //           /* no! try to grab the lock */
+        //           if (lock_file(jr->timestamp_fd)) return 1;  /* success */
+
+        //           /* didn't get lock */
+        //           xclose(jr->timestamp_fd);
+        //           explain("Job `%s' locked by another anacron - skipping", jr->ident);
+        //           return 0;
     };
 
     // no! try to grab the lock
