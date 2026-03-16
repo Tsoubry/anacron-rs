@@ -16,6 +16,11 @@ Instructions are there.
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
+- Deciding on how close to keep to the original code.
+  - For instance: use libc/nix crates or use Rusts' std or a third-party crate?
+  - There are some global variables for storing time info. However it is really inconsistent and could cause UB.
+  - Do error handling and follow best practices or not?
+  - Use unsafe or not?
 
 ## Code Conversion
 
@@ -23,3 +28,6 @@ Instructions are there.
 
 I could use the original qsort from libc. But that's unsafe and it's still not very readable.
 
+### Using Chrono
+
+TODO
