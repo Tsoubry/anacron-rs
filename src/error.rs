@@ -1,4 +1,7 @@
+use std::ffi::OsString;
+
 use getargs::Opt;
+use nix::errno::Errno;
 
 pub type ProcessResult<'a, T> = Result<T, CriticalError<'a>>;
 
@@ -9,14 +12,15 @@ pub enum CriticalError<'a> {
     ArgError(Opt<&'a str>),
     NavigateRootError,
     ProgramRunError(String),
+    TsFileCloseOnExecError(OsString, Errno),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
 impl std::fmt::Debug for CriticalError<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CriticalError::ForkError => write!(f, "Can't fork process!"),
-            CriticalError::TabFileError(path) => write!(f, "Can't read from file: {path}!"),
+            CriticalError::ForkError => write!(f, "can't fork process!"),
+            CriticalError::TabFileError(path) => write!(f, "can't read from file: {path}!"),
             CriticalError::ArgParseError => write!(f, "argument parsing error"),
             CriticalError::ArgError(opt) => {
                 let mut s_char = [0; 4];
@@ -31,7 +35,10 @@ impl std::fmt::Debug for CriticalError<'_> {
             }
             CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
             CriticalError::ProgramRunError(cmd) => {
-                write!(f, "An error occurred when trying to run the command: {cmd}!")
+                write!(f, "an error occurred when trying to run the command: {cmd}!")
+            }
+            CriticalError::TsFileCloseOnExecError(path, errno) => {
+                write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
             }
         }
     }

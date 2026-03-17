@@ -53,7 +53,7 @@ fn main() -> ProcessResult<'static, ()> {
     record_start_date();
 
     let mut tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
-    tab.arrange_jobs(&arguments);
+    tab.arrange_jobs(&arguments)?;
 
     // TODO: jobs are now modified, check if no issues because of that later on
 
@@ -64,7 +64,7 @@ fn main() -> ProcessResult<'static, ()> {
     let current_seconds = get_current_seconds();
 
     if arguments.update_only {
-        fake_jobs(&tab.jobs, &arguments.spooldir, *current_seconds);
+        fake_jobs(&tab.jobs, &arguments.spooldir, *current_seconds)?;
         return Ok(());
     }
 
