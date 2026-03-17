@@ -31,14 +31,14 @@ static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 
-pub fn consider_job(
+pub fn consider_job<'a>(
     job: &Job,
     cli_args: &CliArgs,
     preferred_hour: &Option<u32>,
     start_hours: &Option<u32>,
     start_hours_end: &Option<u32>,
-) -> bool {
-    let fd = open_timestamp_file(cli_args.spooldir, &job.identifier);
+) -> ProcessResult<'a, bool> {
+    let fd = open_timestamp_file(cli_args.spooldir, &job.identifier)?;
 
     // Is it too early?
     if let Ok(buf) = read_timestamp_file(&fd)
@@ -70,7 +70,7 @@ pub fn consider_job(
         // otherwise we check if the job's time has come
         if day_delta >= 0 && day_delta < (period_days as i32) {
             // yes, skip job
-            return false;
+            return Ok(false);
         }
 
         // If it's a named period.
@@ -100,7 +100,7 @@ pub fn consider_job(
 
             println!("Checking against {} with {}", day_delta, period);
             if day_delta < period && day_delta != bypass {
-                return false;
+                return Ok(false);
             }
         }
 
@@ -116,7 +116,7 @@ pub fn consider_job(
                 "The job's {} preferred hour {} was missed, skipping the job.",
                 &job.identifier, pref_hour
             );
-            return false;
+            return Ok(false);
         }
 
         if let (Some(start), Some(end)) = (start_hours, start_hours_end)
@@ -127,35 +127,38 @@ pub fn consider_job(
                 "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
                 &job.identifier, start, end
             );
-            return false;
+            return Ok(false);
         };
     };
 
     // no! try to grab the lock
     if lock_file(fd) {
-        return true;
+        return Ok(true);
     } else {
         info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
-        return false;
+        return Ok(false);
     }
 }
 
-pub fn fake_job(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) {
+pub fn fake_job<'a>(spooldir: &str, ident: &str, year: i32, month: u32, day_of_month: u32) -> ProcessResult<'a, ()> {
     // no locking needed
-    let fd = open_timestamp_file(spooldir, ident);
+    let fd = open_timestamp_file(spooldir, ident)?;
     update_timestamp_file(fd, year, month, day_of_month);
     info!(
         "Updated timestamp for job '{ident}' to {:04}{:02}{:02}",
         year, month, day_of_month
     );
+    Ok(())
 }
 
-pub fn fake_jobs(jobs: &[Job], spooldir: &str, start_seconds: i64) {
-    jobs.iter().for_each(|job| {
+pub fn fake_jobs<'a>(jobs: &[Job], spooldir: &str, start_seconds: i64) -> ProcessResult<'a, ()> {
+    for job in jobs {
         let now = Local.timestamp_opt(start_seconds, 0).unwrap(); // getting datetime from seconds should never fail
         let (year, month, day) = get_current_date(&now);
-        fake_job(spooldir, &job.identifier, year, month, day);
-    });
+        fake_job(spooldir, &job.identifier, year, month, day)?;
+    }
+
+    Ok(())
 }
 
 pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
@@ -269,7 +272,7 @@ fn xwait(pid: Pid) -> Option<i32> {
     }
 }
 
-fn tend_job(
+fn tend_job<'a>(
     job: &mut Job,
     status: i32,
     running_jobs: &mut usize,
@@ -277,8 +280,8 @@ fn tend_job(
     year: i32,
     month: u32,
     day_of_month: u32,
-) {
-    let fd = open_timestamp_file(spooldir, &job.identifier);
+) -> ProcessResult<'a, ()> {
+    let fd = open_timestamp_file(spooldir, &job.identifier)?;
     update_timestamp_file(fd, year, month, day_of_month);
 
     if status == 0 {
@@ -292,6 +295,8 @@ fn tend_job(
     job.pid = None;
 
     *running_jobs -= 1;
+
+    Ok(())
 }
 
 fn tend_children(

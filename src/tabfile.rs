@@ -76,7 +76,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn arrange_jobs(&mut self, cli_args: &CliArgs) {
+    pub fn arrange_jobs<'a>(&mut self, cli_args: &CliArgs) -> ProcessResult<'a, ()> {
         self.jobs.retain(|job| {
             job.arg_num != -1
                 && (cli_args.update_only
@@ -87,10 +87,13 @@ impl Anacrontab {
                         &self.preferred_hour,
                         &self.start_hours,
                         &self.start_hours_end,
-                    ))
+                    )
+                    .unwrap()) // TODO: fix this unwrap!
         });
 
         self.sort_jobs(cli_args.now);
+
+        Ok(())
     }
 
     fn sort_jobs(&mut self, now: bool) {

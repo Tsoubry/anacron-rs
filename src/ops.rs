@@ -14,11 +14,13 @@ use nix::{
     unistd::{fchown, getgid, getuid},
 };
 
+use crate::error::{CriticalError, ProcessResult};
+
 fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
 
-pub fn open_timestamp_file(spooldir: &str, ident: &str) -> OwnedFd {
+pub fn open_timestamp_file<'a>(spooldir: &str, ident: &str) -> ProcessResult<'a, OwnedFd> {
     let path = build_path(spooldir, ident);
 
     let file = OpenOptions::new()
@@ -33,12 +35,12 @@ pub fn open_timestamp_file(spooldir: &str, ident: &str) -> OwnedFd {
 
     // Set close-on-exec flag
     if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
-        eprintln!("Failed to set close-on-exec flag for {}: {}", path.display(), e);
-        process::exit(1); // TODO: I don't think this process exit is a good idea.
+        return Err(CriticalError::TsFileCloseOnExecError(path.into_os_string(), e));
     }
 
     // Change ownership to current user and group
     if fchown(&fd, Some(getuid()), Some(getgid())).is_err() {
+        // TODO: other errors as well
         eprintln!("Can't chown timestamp file {}", path.display());
         process::exit(1);
     }
@@ -49,7 +51,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: &str) -> OwnedFd {
         process::exit(1);
     }
 
-    fd
+    Ok(fd)
 }
 
 /// Attempts to put an exclusive `fcntl()` lock on file `fd`.
