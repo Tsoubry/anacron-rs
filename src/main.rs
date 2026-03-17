@@ -39,10 +39,6 @@ fn main() -> ProcessResult<'static, ()> {
         return Ok(());
     }
 
-    // TODO: figure out how to avoid duplicate anacron **daemons** (not anacron processes).
-    // There should be a lock on the jobruns (at timestamp level), see lock_file.
-    // But I'm not sure this avoids all problems.
-
     if !arguments.no_daemon && !arguments.testing_only {
         debug!("Moving process to the background.");
         init_syslog();
