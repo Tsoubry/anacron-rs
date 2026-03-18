@@ -64,13 +64,13 @@ fn main() -> ProcessResult<'static, ()> {
     let current_seconds = get_current_seconds();
 
     if arguments.update_only {
-        fake_jobs(&tab.jobs, &arguments.spooldir, *current_seconds)?;
+        fake_jobs(tab.jobs, &arguments.spooldir, *current_seconds)?;
         return Ok(());
     }
 
-    let njobs = &tab.jobs.len();
+    let njobs = tab.jobs.len();
 
-    if *njobs > 0 {
+    if njobs > 0 {
         // FIXME: is this only for when positional job arguments are shown? Or always, including "*" (equal to no
         // positionals added)?
         explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
@@ -94,7 +94,7 @@ fn main() -> ProcessResult<'static, ()> {
 
     wait_children(&mut running_jobs);
 
-    info!("Normal exit ({njobs} job{} run)", if *njobs == 1 { "" } else { "s" });
+    info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
     Ok(())
 }

@@ -6,7 +6,6 @@ use std::{
         io::OwnedFd,
     },
     path::{Path, PathBuf},
-    process,
 };
 
 use nix::{
@@ -56,12 +55,23 @@ pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
-pub fn update_timestamp_file(fd: OwnedFd, year: i32, month: u32, day_of_month: u32) {
+pub fn update_timestamp_file<'a>(
+    fd: OwnedFd,
+    job_ident: String,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) -> ProcessResult<'a, ()> {
     let mut file = File::from(fd);
 
-    file.set_len(0).unwrap(); // Truncate the file to overwrite existing contents
+    // Truncate the file to overwrite existing contents
+    file.set_len(0)
+        .map_err(|_| CriticalError::TsFileUpdateError(job_ident.to_string()))?;
 
-    writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).unwrap();
+    writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month)
+        .map_err(|_| CriticalError::TsFileUpdateError(job_ident))?;
+
+    Ok(())
 }
 
 pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
