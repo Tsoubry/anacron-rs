@@ -68,9 +68,9 @@ fn main() -> ProcessResult<'static, ()> {
         return Ok(());
     }
 
-    let njobs = tab.jobs.len();
+    let njobs = &tab.jobs.len();
 
-    if njobs > 0 {
+    if *njobs > 0 {
         // FIXME: is this only for when positional job arguments are shown? Or always, including "*" (equal to no
         // positionals added)?
         explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
@@ -94,7 +94,7 @@ fn main() -> ProcessResult<'static, ()> {
 
     wait_children(&mut running_jobs);
 
-    info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
+    info!("Normal exit ({njobs} job{} run)", if *njobs == 1 { "" } else { "s" });
 
     Ok(())
 }

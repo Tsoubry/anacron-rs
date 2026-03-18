@@ -29,9 +29,9 @@ pub fn open_timestamp_file<'a>(spooldir: &str, ident: &str) -> ProcessResult<'a,
         .create(true)
         .mode(0o600)
         .open(&path)
-        .unwrap(); // TODO: proper handling. 
+        .map_err(|_| CriticalError::TsFileOpenError(ident.to_string()))?;
 
-    let fd = OwnedFd::try_from(file).unwrap(); // TODO: no unwrap
+    let fd = OwnedFd::try_from(file).map_err(|_| CriticalError::TsFileOpenError(ident.to_string()))?;
 
     // Set close-on-exec flag
     if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
@@ -40,15 +40,12 @@ pub fn open_timestamp_file<'a>(spooldir: &str, ident: &str) -> ProcessResult<'a,
 
     // Change ownership to current user and group
     if fchown(&fd, Some(getuid()), Some(getgid())).is_err() {
-        // TODO: other errors as well
-        eprintln!("Can't chown timestamp file {}", path.display());
-        process::exit(1);
+        return Err(CriticalError::TsFileChownError(path.into_os_string()));
     }
 
     // Set file permissions to 0600
     if let Err(e) = set_permissions(&path, Permissions::from_mode(0o600)) {
-        eprintln!("Can't chmod timestamp file {}: {}", path.display(), e);
-        process::exit(1);
+        return Err(CriticalError::TsFilePermissionsError(path.into_os_string(), e));
     }
 
     Ok(fd)
