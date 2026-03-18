@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::{ffi::OsString, io};
 
 use getargs::Opt;
 use nix::errno::Errno;
@@ -12,7 +12,10 @@ pub enum CriticalError<'a> {
     ArgError(Opt<&'a str>),
     NavigateRootError,
     ProgramRunError(String),
+    TsFileOpenError(String),
     TsFileCloseOnExecError(OsString, Errno),
+    TsFileChownError(OsString),
+    TsFilePermissionsError(OsString, io::Error),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -37,9 +40,12 @@ impl std::fmt::Debug for CriticalError<'_> {
             CriticalError::ProgramRunError(cmd) => {
                 write!(f, "an error occurred when trying to run the command: {cmd}!")
             }
+            CriticalError::TsFileOpenError(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFileCloseOnExecError(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
             }
+            CriticalError::TsFileChownError(path) => write!(f, "Can't chown timestamp file {path:?}"),
+            CriticalError::TsFilePermissionsError(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
         }
     }
 }
