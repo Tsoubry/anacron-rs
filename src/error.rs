@@ -16,11 +16,12 @@ pub enum CriticalError<'a> {
     TsFileCloseOnExecError(OsString, Errno),
     TsFileChownError(OsString),
     TsFilePermissionsError(OsString, io::Error),
+    TsFileUpdateError(String),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
-impl std::fmt::Debug for CriticalError<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<'a> std::fmt::Debug for CriticalError<'a> {
+    fn fmt<'b>(&self, f: &mut std::fmt::Formatter<'b>) -> std::fmt::Result {
         match self {
             CriticalError::ForkError => write!(f, "can't fork process!"),
             CriticalError::TabFileError(path) => write!(f, "can't read from file: {path}!"),
@@ -46,14 +47,15 @@ impl std::fmt::Debug for CriticalError<'_> {
             }
             CriticalError::TsFileChownError(path) => write!(f, "Can't chown timestamp file {path:?}"),
             CriticalError::TsFilePermissionsError(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
+            CriticalError::TsFileUpdateError(ident) => write!(f, "Can't write timestamp file for job {ident}"),
         }
     }
 }
 
-impl std::fmt::Display for CriticalError<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<'a> std::fmt::Display for CriticalError<'a> {
+    fn fmt<'b>(&self, f: &mut std::fmt::Formatter<'b>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
 
-impl std::error::Error for CriticalError<'_> {}
+impl<'a> std::error::Error for CriticalError<'a> {}
