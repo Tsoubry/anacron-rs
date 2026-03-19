@@ -11,7 +11,7 @@ pub enum CriticalError<'a> {
     ArgParseError,
     ArgError(Opt<&'a str>),
     NavigateRootError,
-    ProgramRunError(String),
+    ProgramRunError(Rc<String>),
     TsFileOpenError(Rc<String>),
     TsFileCloseOnExecError(OsString, Errno),
     TsFileChownError(OsString),
