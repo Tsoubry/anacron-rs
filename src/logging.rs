@@ -1,8 +1,13 @@
-use std::process;
+use std::{
+    collections::BTreeMap,
+    io::Write,
+    process,
+    sync::{Arc, Mutex},
+};
 
-use log::{LevelFilter, Log, Metadata, Record};
+use log::{Level, LevelFilter, Log, Metadata, Record};
 use nix::unistd;
-use syslog::{BasicLogger, Facility, Formatter3164};
+use syslog::{Facility, Formatter5424, Logger, LoggerBackend};
 
 use crate::cli::PROGRAM_NAME;
 
@@ -25,7 +30,38 @@ impl Log for SimpleLogger {
     fn flush(&self) {}
 }
 
+// TODO: why did I implement this?
 static LOGGER: SimpleLogger = SimpleLogger;
+
+pub struct Logger5424 {
+    logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
+}
+
+impl Log for Logger5424 {
+    fn enabled(&self, metadata: &Metadata) -> bool {
+        metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
+    }
+
+    fn log(&self, record: &Record) {
+        if self.enabled(record.metadata()) {
+            //FIXME: temporary patch to compile
+            let msg = format!("{}", record.args());
+            let btree: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+            let mut logger = self.logger.lock().unwrap();
+            let _ = match record.level() {
+                Level::Error => logger.err((1, btree, msg)),
+                Level::Warn => logger.warning((1, btree, msg)),
+                Level::Info => logger.info((1, btree, msg)),
+                Level::Debug => logger.debug((1, btree, msg)),
+                Level::Trace => logger.debug((1, btree, msg)),
+            };
+        }
+    }
+
+    fn flush(&self) {
+        let _ = self.logger.lock().unwrap().backend.flush();
+    }
+}
 
 pub fn init_simplelog() {
     if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LevelFilter::Info)) {
@@ -34,8 +70,7 @@ pub fn init_simplelog() {
 }
 
 pub fn init_syslog() {
-    // Couldn't get the Formatter5424 to work
-    let formatter = Formatter3164 {
+    let formatter = Formatter5424 {
         facility: Facility::LOG_USER,
         hostname: unistd::gethostname().ok().and_then(|name| name.into_string().ok()),
         process: PROGRAM_NAME.into(),
@@ -47,12 +82,12 @@ pub fn init_syslog() {
             warn_no_logging(Box::new(e));
             return;
         }
-        Ok(logger) => logger,
+        Ok(syslogger) => Logger5424 {
+            logger: Arc::new(Mutex::new(syslogger)),
+        },
     };
 
-    if let Err(error) =
-        log::set_boxed_logger(Box::new(BasicLogger::new(logger))).map(|()| log::set_max_level(LEVELFILTER))
-    {
+    if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
     };
 }
