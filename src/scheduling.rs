@@ -1,5 +1,6 @@
 use std::{
     ffi::CString,
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -140,7 +141,13 @@ pub fn consider_job<'a>(
     }
 }
 
-pub fn fake_job<'a>(spooldir: &str, ident: String, year: i32, month: u32, day_of_month: u32) -> ProcessResult<'a, ()> {
+pub fn fake_job<'a>(
+    spooldir: &str,
+    ident: Rc<String>,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) -> ProcessResult<'a, ()> {
     // no locking needed
     let fd = open_timestamp_file(spooldir, &ident)?;
     update_timestamp_file(fd, ident.clone(), year, month, day_of_month)?;
@@ -155,7 +162,7 @@ pub fn fake_jobs<'a>(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> Proc
     for job in jobs {
         let now = Local.timestamp_opt(start_seconds, 0).unwrap(); // getting datetime from seconds should never fail
         let (year, month, day) = get_current_date(&now);
-        fake_job(spooldir, job.identifier, year, month, day)?;
+        fake_job(spooldir, Rc::new(job.identifier), year, month, day)?;
     }
 
     Ok(())
@@ -282,7 +289,7 @@ fn tend_job<'a>(
     day_of_month: u32,
 ) -> ProcessResult<'a, ()> {
     let fd = open_timestamp_file(spooldir, &job.identifier)?;
-    update_timestamp_file(fd, job.identifier.clone(), year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
+    update_timestamp_file(fd, Rc::new(job.identifier.clone()), year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
 
     if status == 0 {
         info!("Job `{}` terminated", &job.identifier)

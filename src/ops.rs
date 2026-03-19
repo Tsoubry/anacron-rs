@@ -6,6 +6,7 @@ use std::{
         io::OwnedFd,
     },
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
 use nix::{
@@ -57,7 +58,7 @@ pub fn lock_file(fd: OwnedFd) -> bool {
 
 pub fn update_timestamp_file<'a>(
     fd: OwnedFd,
-    job_ident: String,
+    job_ident: Rc<String>,
     year: i32,
     month: u32,
     day_of_month: u32,
@@ -66,7 +67,7 @@ pub fn update_timestamp_file<'a>(
 
     // Truncate the file to overwrite existing contents
     file.set_len(0)
-        .map_err(|_| CriticalError::TsFileUpdateError(job_ident.to_string()))?;
+        .map_err(|_| CriticalError::TsFileUpdateError(job_ident.clone()))?;
 
     writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month)
         .map_err(|_| CriticalError::TsFileUpdateError(job_ident))?;
