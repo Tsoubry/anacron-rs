@@ -1,4 +1,4 @@
-use std::{ffi::OsString, io};
+use std::{ffi::OsString, io, rc::Rc};
 
 use getargs::Opt;
 use nix::errno::Errno;
@@ -16,7 +16,7 @@ pub enum CriticalError<'a> {
     TsFileCloseOnExecError(OsString, Errno),
     TsFileChownError(OsString),
     TsFilePermissionsError(OsString, io::Error),
-    TsFileUpdateError(String),
+    TsFileUpdateError(Rc<String>),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
