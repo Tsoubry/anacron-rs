@@ -12,7 +12,7 @@ pub enum CriticalError<'a> {
     ArgError(Opt<&'a str>),
     NavigateRootError,
     ProgramRunError(String),
-    TsFileOpenError(String),
+    TsFileOpenError(Rc<String>),
     TsFileCloseOnExecError(OsString, Errno),
     TsFileChownError(OsString),
     TsFilePermissionsError(OsString, io::Error),

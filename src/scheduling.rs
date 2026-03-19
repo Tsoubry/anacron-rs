@@ -39,7 +39,9 @@ pub fn consider_job<'a>(
     start_hours: &Option<u32>,
     start_hours_end: &Option<u32>,
 ) -> ProcessResult<'a, bool> {
-    let fd = open_timestamp_file(cli_args.spooldir, &job.identifier)?;
+    let ident = Rc::new(job.identifier.clone());
+
+    let fd = open_timestamp_file(cli_args.spooldir, ident)?;
 
     // Is it too early?
     if let Ok(buf) = read_timestamp_file(&fd)
@@ -149,7 +151,7 @@ pub fn fake_job<'a>(
     day_of_month: u32,
 ) -> ProcessResult<'a, ()> {
     // no locking needed
-    let fd = open_timestamp_file(spooldir, &ident)?;
+    let fd = open_timestamp_file(spooldir, ident.clone())?;
     update_timestamp_file(fd, ident.clone(), year, month, day_of_month)?;
     info!(
         "Updated timestamp for job '{ident}' to {:04}{:02}{:02}",
@@ -288,8 +290,10 @@ fn tend_job<'a>(
     month: u32,
     day_of_month: u32,
 ) -> ProcessResult<'a, ()> {
-    let fd = open_timestamp_file(spooldir, &job.identifier)?;
-    update_timestamp_file(fd, Rc::new(job.identifier.clone()), year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
+    let ident = Rc::new(job.identifier.clone());
+
+    let fd = open_timestamp_file(spooldir, ident.clone())?;
+    update_timestamp_file(fd, ident, year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
 
     if status == 0 {
         info!("Job `{}` terminated", &job.identifier)

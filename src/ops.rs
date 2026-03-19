@@ -20,8 +20,8 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
 
-pub fn open_timestamp_file<'a>(spooldir: &str, ident: &str) -> ProcessResult<'a, OwnedFd> {
-    let path = build_path(spooldir, ident);
+pub fn open_timestamp_file<'a>(spooldir: &str, ident: Rc<String>) -> ProcessResult<'a, OwnedFd> {
+    let path = build_path(spooldir, &ident.clone());
 
     let file = OpenOptions::new()
         .read(true)
@@ -29,9 +29,9 @@ pub fn open_timestamp_file<'a>(spooldir: &str, ident: &str) -> ProcessResult<'a,
         .create(true)
         .mode(0o600)
         .open(&path)
-        .map_err(|_| CriticalError::TsFileOpenError(ident.to_string()))?;
+        .map_err(|_| CriticalError::TsFileOpenError(ident.clone()))?;
 
-    let fd = OwnedFd::try_from(file).map_err(|_| CriticalError::TsFileOpenError(ident.to_string()))?;
+    let fd = OwnedFd::try_from(file).map_err(|_| CriticalError::TsFileOpenError(ident))?;
 
     // Set close-on-exec flag
     if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
