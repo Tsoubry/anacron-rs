@@ -39,3 +39,11 @@ TODO
 
 - No Sendmail functionality. I thought it was stupid and an old construct.
 It was also mingled together with the actual job running code.
+
+## Fuzzing
+
+Tools to try:
+
+- <https://github.com/google/oss-fuzz>
+- <https://github.com/google/clusterfuzz>
+- <https://github.com/AFLplusplus/AFLplusplus>
