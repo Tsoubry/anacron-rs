@@ -217,7 +217,7 @@ pub fn wait_jobs(
     }
 }
 
-pub fn wait_children(running_jobs: &mut usize) {
+pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<'_, ()> {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
@@ -227,6 +227,8 @@ pub fn wait_children(running_jobs: &mut usize) {
             debug!("Received SIGUSR1");
         }
     }
+
+    Ok(())
 }
 
 fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<'static, ()> {
@@ -236,9 +238,9 @@ fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<'static, ()> {
     Ok(())
 }
 
-pub fn xsleep(n: i64, running_jobs: &mut usize) {
+pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<'static, ()> {
     if n == 0 {
-        return;
+        return Ok(());
     }
     let start = SystemTime::now();
     while start.elapsed().unwrap().as_secs() < n as u64 {
@@ -247,10 +249,12 @@ pub fn xsleep(n: i64, running_jobs: &mut usize) {
             // tend_children(); // TODO
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
-            orderly_termination(running_jobs);
+            orderly_termination(running_jobs)?;
         }
     }
     GOT_SIGALRM.store(false, Ordering::Relaxed);
+
+    Ok(())
 }
 
 pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
