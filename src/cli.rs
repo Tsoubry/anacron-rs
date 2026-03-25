@@ -41,7 +41,7 @@ impl Default for CliArgs<'_> {
 }
 
 impl<'a> CliArgs<'a> {
-    pub fn parse(args: Iter) -> ProcessResult<'a, Self> {
+    pub fn parse(args: Iter) -> ProcessResult<Self> {
         let mut cli_args = Self::default();
 
         let input_args = args.skip(1).flat_map(|os| os.to_str()); // avoid annoying utf-conversion fails
@@ -75,7 +75,7 @@ impl<'a> CliArgs<'a> {
                         cli_args.spooldir = value;
                     }
                 }
-                _ => return Err(CriticalError::ArgError(opt)),
+                _ => return Err(CriticalError::ArgError(opt.to_string())),
             }
         }
 

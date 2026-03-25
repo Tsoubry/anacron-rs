@@ -1,15 +1,14 @@
 use std::{ffi::OsString, io, rc::Rc};
 
-use getargs::Opt;
 use nix::errno::Errno;
 
-pub type ProcessResult<'a, T> = Result<T, CriticalError<'a>>;
+pub type ProcessResult<T> = Result<T, CriticalError>;
 
-pub enum CriticalError<'a> {
+pub enum CriticalError {
     ForkError,
-    TabFileError(&'a str),
+    TabFileError(String),
     ArgParseError,
-    ArgError(Opt<&'a str>),
+    ArgError(String),
     NavigateRootError,
     ProgramRunError(Rc<String>),
     TsFileOpenError(Rc<String>),
@@ -20,21 +19,16 @@ pub enum CriticalError<'a> {
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
-impl<'a> std::fmt::Debug for CriticalError<'a> {
-    fn fmt<'b>(&self, f: &mut std::fmt::Formatter<'b>) -> std::fmt::Result {
+impl std::fmt::Debug for CriticalError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             CriticalError::ForkError => write!(f, "can't fork process!"),
             CriticalError::TabFileError(path) => write!(f, "can't read from file: {path}!"),
             CriticalError::ArgParseError => write!(f, "argument parsing error"),
             CriticalError::ArgError(opt) => {
-                let mut s_char = [0; 4];
-                let e_val: &str = match opt {
-                    Opt::Short(s) => s.encode_utf8(&mut s_char),
-                    Opt::Long(l) => l,
-                };
                 write!(
                     f,
-                    "anacron: invalid option: {e_val}\ntype: `anacron -h' for more information"
+                    "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
                 )
             }
             CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
@@ -52,10 +46,10 @@ impl<'a> std::fmt::Debug for CriticalError<'a> {
     }
 }
 
-impl<'a> std::fmt::Display for CriticalError<'a> {
-    fn fmt<'b>(&self, f: &mut std::fmt::Formatter<'b>) -> std::fmt::Result {
+impl std::fmt::Display for CriticalError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
 
-impl<'a> std::error::Error for CriticalError<'a> {}
+impl std::error::Error for CriticalError {}
