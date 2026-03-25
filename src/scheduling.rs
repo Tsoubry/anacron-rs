@@ -358,16 +358,14 @@ fn run_job(job: Job) -> ProcessResult<()> {
     //     }
     // }
 
-    let Job {
-        identifier, command, ..
-    } = job;
+    let Job { command, .. } = job;
 
     // Execute the job command
     let shell = CString::new("/bin/sh").unwrap(); // TODO: unwraps
     let arg1 = CString::new("-c").unwrap();
-    let command = CString::new(command).unwrap();
-    if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), command.as_c_str()]).is_err() {
-        return Err(CriticalError::ProgramRunError(identifier));
+    let c_str_command = CString::new(command).unwrap();
+    if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), c_str_command.as_c_str()]).is_err() {
+        return Err(CriticalError::ProgramRunError);
     }
 
     Ok(())
