@@ -328,10 +328,32 @@ fn tend_children(
     Ok(())
 }
 
+// I REALLY don't like this implementation. going to do something else.
+// static void
+// setup_env(const job_rec *jr)
+// /* Setup the environment for the job according to /etc/anacrontab */
+// {
+//     env_rec *er;
+
+//     er = first_env_rec;
+//     if (er == NULL || jr->prev_env_rec == NULL) return;
+//     xputenv(er->assign);
+//     while (er != jr->prev_env_rec)
+//     {
+// 	er = er->next;
+// 	xputenv(er->assign);
+//     }
+// }
+
+/// Setup the environment for the job according to /etc/anacrontab
+fn setup_env(job: &Job) {
+    todo!()
+}
+
 pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
-    // TODO: setup_env(jr);
+    setup_env(&job);
 
     unsafe {
         match fork().map_err(|_| CriticalError::ForkError)? {
