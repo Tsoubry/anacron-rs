@@ -32,13 +32,13 @@ static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 
-pub fn consider_job<'a>(
+pub fn consider_job(
     job: &Job,
     cli_args: &CliArgs,
     preferred_hour: &Option<u32>,
     start_hours: &Option<u32>,
     start_hours_end: &Option<u32>,
-) -> ProcessResult<'a, bool> {
+) -> ProcessResult<bool> {
     let fd = open_timestamp_file(cli_args.spooldir, job.identifier.clone())?;
 
     // Is it too early?
@@ -141,13 +141,7 @@ pub fn consider_job<'a>(
     }
 }
 
-pub fn fake_job<'a>(
-    spooldir: &str,
-    ident: Rc<String>,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<'a, ()> {
+pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     // no locking needed
     let fd = open_timestamp_file(spooldir, ident.clone())?;
     update_timestamp_file(fd, ident.clone(), year, month, day_of_month)?;
@@ -158,7 +152,7 @@ pub fn fake_job<'a>(
     Ok(())
 }
 
-pub fn fake_jobs<'a>(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessResult<'a, ()> {
+pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessResult<()> {
     for job in jobs {
         let now = Local.timestamp_opt(start_seconds, 0).unwrap(); // getting datetime from seconds should never fail
         let (year, month, day) = get_current_date(&now);
@@ -217,7 +211,7 @@ pub fn wait_jobs(
     }
 }
 
-pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<'_, ()> {
+pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
@@ -231,14 +225,14 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<'_, ()> {
     Ok(())
 }
 
-fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<'static, ()> {
+fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<()> {
     debug!("Received SIGUSR1");
     wait_children(running_jobs);
     debug!("Exited");
     Ok(())
 }
 
-pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<'static, ()> {
+pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
     if n == 0 {
         return Ok(());
     }
@@ -283,15 +277,15 @@ fn xwait(pid: Pid) -> Option<i32> {
     }
 }
 
-fn tend_job<'a>(
-    job: &'a mut Job,
+fn tend_job(
+    job: &mut Job,
     status: i32,
     running_jobs: &mut usize,
     spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
-) -> ProcessResult<'a, ()> {
+) -> ProcessResult<()> {
     let fd = open_timestamp_file(spooldir, job.identifier.clone())?;
     update_timestamp_file(fd, job.identifier.clone(), year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
 
@@ -328,7 +322,7 @@ fn tend_children(
     }
 }
 
-pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<'static, ()> {
+pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
     // TODO: setup_env(jr);
@@ -351,7 +345,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<'static, 
     Ok(())
 }
 
-fn run_job(job: Job) -> ProcessResult<'static, ()> {
+fn run_job(job: Job) -> ProcessResult<()> {
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRootError);
     }

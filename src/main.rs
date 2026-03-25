@@ -26,7 +26,7 @@ use crate::{
 
 // TODO: check possibility of using small allocator?
 
-fn main() -> ProcessResult<'static, ()> {
+fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
     let pid = process::id();

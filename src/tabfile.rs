@@ -76,7 +76,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn arrange_jobs<'a>(&mut self, cli_args: &CliArgs) -> ProcessResult<'a, ()> {
+    pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
         self.jobs.retain(|job| {
             job.arg_num != -1
                 && (cli_args.update_only
@@ -213,9 +213,9 @@ fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>) -> Optio
     None
 }
 
-pub fn parse_anacrontab<'a>(path: &'a str, job_args: &Option<Vec<&'a str>>) -> ProcessResult<'a, Anacrontab> {
+pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResult<Anacrontab> {
     // read in everything all at once on purpose. No point to use a bufreader
-    let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path))?;
+    let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path.to_string()))?;
 
     let mut tab = Anacrontab {
         shell: None,

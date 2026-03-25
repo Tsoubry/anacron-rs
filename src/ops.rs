@@ -20,7 +20,7 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
 
-pub fn open_timestamp_file<'a>(spooldir: &str, ident: Rc<String>) -> ProcessResult<'a, OwnedFd> {
+pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<OwnedFd> {
     let path = build_path(spooldir, &ident.clone());
 
     let file = OpenOptions::new()
@@ -56,13 +56,13 @@ pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
-pub fn update_timestamp_file<'a>(
+pub fn update_timestamp_file(
     fd: OwnedFd,
     job_ident: Rc<String>,
     year: i32,
     month: u32,
     day_of_month: u32,
-) -> ProcessResult<'a, ()> {
+) -> ProcessResult<()> {
     let mut file = File::from(fd);
 
     // Truncate the file to overwrite existing contents
