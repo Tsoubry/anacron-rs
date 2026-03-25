@@ -199,16 +199,18 @@ pub fn wait_jobs(
     year: i32,
     month: u32,
     day_of_month: u32,
-) {
+) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month);
+            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed) {
-            orderly_termination(running_jobs);
+            orderly_termination(running_jobs)?;
         }
     }
+
+    Ok(())
 }
 
 pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
@@ -227,7 +229,7 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
 
 fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<()> {
     debug!("Received SIGUSR1");
-    wait_children(running_jobs);
+    wait_children(running_jobs)?;
     debug!("Exited");
     Ok(())
 }
@@ -287,7 +289,9 @@ fn tend_job(
     day_of_month: u32,
 ) -> ProcessResult<()> {
     let fd = open_timestamp_file(spooldir, job.identifier.clone())?;
-    update_timestamp_file(fd, job.identifier.clone(), year, month, day_of_month)?; // TODO: cleanup, maybe start owning job
+    update_timestamp_file(fd, job.identifier.clone(), year, month, day_of_month)?;
+
+    // TODO: cleanup, maybe start owning job
 
     if status == 0 {
         info!("Job `{}` terminated", &job.identifier)
@@ -311,15 +315,17 @@ fn tend_children(
     year: i32,
     month: u32,
     day_of_month: u32,
-) {
+) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array.iter_mut() {
         if let Some(pid) = job.pid {
             if let Some(status) = xwait(pid) {
-                tend_job(job, status, running_jobs, spooldir, year, month, day_of_month);
+                tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
             }
         }
     }
+
+    Ok(())
 }
 
 pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
@@ -345,6 +351,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
+#[allow(clippy::unwrap_used)]
 fn run_job(job: Job) -> ProcessResult<()> {
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRootError);
@@ -361,9 +368,9 @@ fn run_job(job: Job) -> ProcessResult<()> {
     let Job { command, .. } = job;
 
     // Execute the job command
-    let shell = CString::new("/bin/sh").unwrap(); // TODO: unwraps
+    let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
-    let c_str_command = CString::new(command).unwrap();
+    let c_str_command = CString::new(command).map_err(|_| CriticalError::ProgramRunError)?;
     if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), c_str_command.as_c_str()]).is_err() {
         return Err(CriticalError::ProgramRunError);
     }

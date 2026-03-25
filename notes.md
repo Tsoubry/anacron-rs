@@ -16,11 +16,12 @@ Instructions are there.
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
-- Deciding on how close to keep to the original code.
-  - For instance: use libc/nix crates or use Rusts' std or a third-party crate?
-  - There are some global variables for storing time info. However it is really inconsistent and could cause UB.
+- Deciding on how close to keep to the original code. For instance:
+  - Use libc/nix crates or use Rusts' std or a third-party crate?
+  - There are some global variables for storing time info. However, it is really inconsistent and could cause UB.
   - Do error handling and follow best practices or not?
-  - Use unsafe or not?
+  - Use unsafe or not? You can do everything using libc, but then you have exactly the same result as the original,
+  just in Rust now. So no point really in doing that.
   - To Panic or not? The original code uses process::exit(1), but Rust includes panic handling anyway in binary, so what to do?
 
 ## Code Conversion

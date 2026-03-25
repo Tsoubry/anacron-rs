@@ -92,7 +92,7 @@ fn main() -> ProcessResult<()> {
         launch_job(job, &mut running_jobs)?;
     }
 
-    wait_children(&mut running_jobs);
+    wait_children(&mut running_jobs)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 

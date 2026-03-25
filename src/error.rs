@@ -32,9 +32,9 @@ impl std::fmt::Debug for CriticalError {
                 )
             }
             CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRunError => write!(f, "execl() error"), /* TODO: awful message from the original
-                                                                            * anacron, better: an error occurred when
-                                                                            * trying to run the command: {cmd}! */
+            CriticalError::ProgramRunError => write!(f, "execl() error"), /* TODO: awful message from the original */
+            // anacron, better: an error occurred when
+            // trying to run the command: {cmd}!
             CriticalError::TsFileOpenError(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFileCloseOnExecError(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
