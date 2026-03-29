@@ -65,10 +65,6 @@ fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
 
 #[derive(Debug)]
 pub struct Anacrontab {
-    pub shell: Option<String>,
-    pub path: Option<String>,
-    pub home: Option<String>,
-    pub logname: Option<String>,
     pub random_delay: Option<u32>,
     pub start_hours: Option<u32>,
     pub start_hours_end: Option<u32>,
@@ -121,18 +117,6 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     if let Some(key) = split_env_var.next() {
         if let Some(value) = split_env_var.next() {
             match key {
-                "SHELL" => {
-                    tab.shell = Some(value.to_string());
-                }
-                "PATH" => {
-                    tab.path = Some(value.to_string());
-                }
-                "HOME" => {
-                    tab.home = Some(value.to_string());
-                }
-                "LOGNAME" => {
-                    tab.logname = Some(value.to_string());
-                }
                 "RANDOM_DELAY" => {
                     if let Ok(parsed) = value.parse() {
                         tab.random_delay = Some(parsed);
@@ -205,10 +189,6 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
     let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path.to_string()))?;
 
     let mut tab = Anacrontab {
-        shell: None,
-        path: None,
-        home: None,
-        logname: None,
         random_delay: None,
         start_hours: None,
         start_hours_end: None,
@@ -347,15 +327,6 @@ mod tests {
         assert!(anacrontab2.is_ok());
 
         if let Ok(tab2) = anacrontab2 {
-            assert_eq!(tab2.shell, Some(String::from("/bin/sh")));
-            assert_eq!(
-                tab2.path,
-                Some(String::from(
-                    "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
-                ))
-            );
-            assert_eq!(tab2.home, Some(String::from("/root")));
-            assert_eq!(tab2.logname, Some(String::from("root")));
             assert_eq!(tab2.random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
