@@ -44,6 +44,7 @@ pub struct Job {
     pub pid: Option<Pid>,
     pub arg_num: isize,
     pub tab_line: usize,
+    pub env_variables: Vec<Rc<String>>,
 }
 
 // Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
@@ -114,69 +115,54 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
     None
 }
 
-fn parse_setting(line: &str, tab: &mut Anacrontab) -> bool {
-    let mut split_setting = line.split('=');
+fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
+    let mut split_env_var = line.split('=');
 
-    if let Some(key) = split_setting.next() {
-        if let Some(value) = split_setting.next() {
-            let is_setting = match key {
+    if let Some(key) = split_env_var.next() {
+        if let Some(value) = split_env_var.next() {
+            match key {
                 "SHELL" => {
                     tab.shell = Some(value.to_string());
-                    true
                 }
                 "PATH" => {
                     tab.path = Some(value.to_string());
-                    true
                 }
                 "HOME" => {
                     tab.home = Some(value.to_string());
-                    true
                 }
                 "LOGNAME" => {
                     tab.logname = Some(value.to_string());
-                    true
                 }
                 "RANDOM_DELAY" => {
                     if let Ok(parsed) = value.parse() {
                         tab.random_delay = Some(parsed);
-                        true
-                    } else {
-                        false
                     }
                 }
                 "START_HOURS_RANGE" => {
                     if let Some(range) = parse_start_hours(value) {
                         (tab.start_hours, tab.start_hours_end) = (Some(range.0), Some(range.1));
-                        return true;
                     };
-
-                    false
                 }
                 "PREFERRED_HOUR" => {
                     if let Ok(parsed) = value.parse() {
                         // TODO imo this should error if not correctly parsed
                         tab.preferred_hour = Some(parsed);
-                        true
-                    } else {
-                        false
                     }
                 }
                 "MAILTO" => {
                     warn!("No support for mailing!");
-                    true
                 }
-                "NO_MAIL_OUTPUT" | "MAILFROM" => true,
-                _ => false,
+                _ => (),
             };
 
-            return is_setting;
+            return true;
         }
     }
 
     false
 }
 
-fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>) -> Option<Job> {
+fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_variables: Vec<Rc<String>>) -> Option<Job> {
     let mut split_job = line.split_whitespace();
 
     if let Some(period_raw) = split_job.next() {
@@ -202,6 +188,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>) -> Optio
                                 pid: None,
                                 arg_num,
                                 tab_line,
+                                env_variables,
                             });
                         }
                     }
@@ -229,16 +216,19 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
         jobs: Vec::new(),
     };
 
+    let mut env_variables: Vec<Rc<String>> = Vec::with_capacity(10);
+
     input
         .lines()
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .enumerate()
         .filter_map(|(idx, line)| {
-            if let Some(job) = parse_job(line, idx, job_args) {
+            if let Some(job) = parse_job(line, idx, job_args, env_variables.clone()) {
                 tab.jobs.push(job);
                 return None;
             } else {
-                if parse_setting(line, &mut tab) {
+                if parse_env_var(line, &mut tab) {
+                    env_variables.push(Rc::new(line.to_string()));
                     return None;
                 }
             };
@@ -271,6 +261,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
+                    env_variables: vec![],
                 }),
             ),
             (
@@ -283,6 +274,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
+                    env_variables: vec![],
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -291,7 +283,7 @@ mod tests {
         let job_args: Option<Vec<&str>> = None;
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, &job_args), result);
+            assert_eq!(parse_job(raw_job, 0, &job_args, vec![]), result);
         }
     }
 
@@ -308,6 +300,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
+                    env_variables: vec![],
                 }),
             ),
             (
@@ -320,6 +313,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
+                    env_variables: vec![],
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -333,6 +327,7 @@ mod tests {
                     pid: None,
                     arg_num: 1,
                     tab_line: 0,
+                    env_variables: vec![],
                 }),
             ),
         ];
@@ -340,7 +335,7 @@ mod tests {
         let job_args: Option<Vec<&str>> = Some(vec!["other", "custom"]);
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, &job_args), result);
+            assert_eq!(parse_job(raw_job, 0, &job_args, vec![]), result);
         }
     }
 
@@ -367,6 +362,18 @@ mod tests {
             assert_eq!(tab2.preferred_hour, Some(10));
 
             assert_eq!(tab2.jobs.len(), 3);
+
+            if let Some(first_job) = tab2.jobs.first() {
+                assert_eq!(
+                    first_job.env_variables.first().map(|s| s.as_str()),
+                    Some("SHELL=/bin/sh")
+                );
+                // assert_eq!(first_job.env_variables.last().map(|s|s.as_str()), Some("TEST_VAR=a"));
+            }
+
+            if let Some(third_job) = tab2.jobs.get(2) {
+                assert_eq!(third_job.env_variables.last().map(|s| s.as_str()), Some("TEST_VAR=b"));
+            }
         };
 
         let wrongtab = parse_anacrontab("wrongtab", &job_args);

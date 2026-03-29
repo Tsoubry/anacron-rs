@@ -12,6 +12,8 @@ START_HOURS_RANGE=6-14
 PREFERRED_HOUR=10
 
 # These replace cron's entries
+TEST_VAR=a
 1	5	cron.daily	run-parts --report /etc/cron.daily
 7	10	cron.weekly	run-parts --report /etc/cron.weekly
+TEST_VAR=b
 @monthly	15	cron.monthly	run-parts --report /etc/cron.monthly
