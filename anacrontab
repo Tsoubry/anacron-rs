@@ -14,6 +14,6 @@ START_HOURS_RANGE=6-14
 PREFERRED_HOUR=10
 
 # These replace cron's entries
-1	5	cron.daily	echo hello
+1	5	cron.daily	printenv >> $HOME/anacron-rs/logs/test1.log 2>&1
 PREFERRED_HOUR=12
-7	10	cron.weekly printenv >> $HOME/anacron-rs/logs/test.log 2>&1
+7	10	cron.weekly printenv >> $HOME/anacron-rs/logs/test2.log 2>&1
