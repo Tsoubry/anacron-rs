@@ -16,6 +16,7 @@ pub enum CriticalError {
     TsFileChownError(OsString),
     TsFilePermissionsError(OsString, io::Error),
     TsFileUpdateError(Rc<String>),
+    EnvVarGetSetError,
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -42,6 +43,10 @@ impl std::fmt::Debug for CriticalError {
             CriticalError::TsFileChownError(path) => write!(f, "Can't chown timestamp file {path:?}"),
             CriticalError::TsFilePermissionsError(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
             CriticalError::TsFileUpdateError(ident) => write!(f, "Can't write timestamp file for job {ident}"),
+            CriticalError::EnvVarGetSetError => write!(
+                f,
+                "An error occurred when trying to get or set environment variables. This should never happen!"
+            ),
         }
     }
 }
