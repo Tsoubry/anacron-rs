@@ -37,11 +37,18 @@ impl TryFrom<&str> for Period {
 
 type EnvVars = Vec<String>;
 
-pub static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
+static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
 
-// TODO: needs to return Error
-pub fn get_environment_variables(stop_at: usize) -> &'static [String] {
-    &ENVIRONMENT_VARIABLES.get().unwrap()[..stop_at]
+pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
+    let all_env_vars = ENVIRONMENT_VARIABLES.get().ok_or(CriticalError::EnvVarGetSetError)?;
+    Ok(&all_env_vars[..stop_at])
+}
+
+pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
+    ENVIRONMENT_VARIABLES
+        .set(env_vars)
+        .or(ProcessResult::Err(CriticalError::EnvVarGetSetError))?;
+    Ok(())
 }
 
 #[derive(Debug, PartialEq)]
@@ -336,7 +343,7 @@ mod tests {
         assert!(tab_result.is_ok());
 
         if let Ok((tab2, env_vars)) = tab_result {
-            assert!(ENVIRONMENT_VARIABLES.set(env_vars).is_ok());
+            assert!(set_environment_variables(env_vars).is_ok());
             assert_eq!(tab2.random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
@@ -344,23 +351,17 @@ mod tests {
 
             assert_eq!(tab2.jobs.len(), 3);
 
-            if let Some(first_job) = tab2.jobs.first() {
-                assert_eq!(
-                    get_environment_variables(first_job.env_variables_stop_at)
-                        .first()
-                        .map(|s| s.as_str()),
-                    Some("SHELL=/bin/sh")
-                );
-                // assert_eq!(first_job.env_variables.last().map(|s|s.as_str()), Some("TEST_VAR=a"));
+            if let Some(first_job) = tab2.jobs.first()
+                && let Ok(vars) = get_environment_variables(first_job.env_variables_stop_at)
+            {
+                assert_eq!(vars.first().map(|s| s.as_str()), Some("SHELL=/bin/sh"));
+                assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=a"));
             }
 
-            if let Some(third_job) = tab2.jobs.get(2) {
-                assert_eq!(
-                    get_environment_variables(third_job.env_variables_stop_at)
-                        .last()
-                        .map(|s| s.as_str()),
-                    Some("TEST_VAR=b")
-                );
+            if let Some(third_job) = tab2.jobs.get(2)
+                && let Ok(vars) = get_environment_variables(third_job.env_variables_stop_at)
+            {
+                assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=b"));
             }
         };
     }
