@@ -21,7 +21,7 @@ use crate::{
     error::{CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
     scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep},
-    tabfile::parse_anacrontab,
+    tabfile::{ENVIRONMENT_VARIABLES, parse_anacrontab},
 };
 
 // TODO: check possibility of using small allocator?
@@ -52,7 +52,8 @@ fn main() -> ProcessResult<()> {
 
     record_start_date();
 
-    let mut tab = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+    let (mut tab, env_vars) = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+    ENVIRONMENT_VARIABLES.set(env_vars).unwrap(); // TODO: error handling
     tab.arrange_jobs(&arguments)?;
 
     // TODO: jobs are now modified, check if no issues because of that later on

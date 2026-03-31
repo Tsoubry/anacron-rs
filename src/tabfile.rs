@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, fs::read_to_string, rc::Rc};
+use std::{cmp::Ordering, fs::read_to_string, rc::Rc, sync::OnceLock};
 
 use log::warn;
 use nix::unistd::Pid;
@@ -35,6 +35,15 @@ impl TryFrom<&str> for Period {
     }
 }
 
+type EnvVars = Vec<String>;
+
+pub static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
+
+// TODO: needs to return Error
+pub fn get_environment_variables(stop_at: usize) -> &'static [String] {
+    &ENVIRONMENT_VARIABLES.get().unwrap()[..stop_at]
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Job {
     pub period: Period,
@@ -44,7 +53,7 @@ pub struct Job {
     pub pid: Option<Pid>,
     pub arg_num: isize,
     pub tab_line: usize,
-    pub env_variables: Vec<Rc<String>>,
+    pub env_variables_stop_at: usize,
 }
 
 // Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
@@ -146,7 +155,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     false
 }
 
-fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_variables: Vec<Rc<String>>) -> Option<Job> {
+fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_variables_stop_at: usize) -> Option<Job> {
     let mut split_job = line.split_whitespace();
 
     if let Some(period_raw) = split_job.next() {
@@ -172,7 +181,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_vari
                                 pid: None,
                                 arg_num,
                                 tab_line,
-                                env_variables,
+                                env_variables_stop_at,
                             });
                         }
                     }
@@ -184,7 +193,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_vari
     None
 }
 
-pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResult<Anacrontab> {
+pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars)> {
     // read in everything all at once on purpose. No point to use a bufreader
     let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path.to_string()))?;
 
@@ -196,19 +205,19 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
         jobs: Vec::new(),
     };
 
-    let mut env_variables: Vec<Rc<String>> = Vec::with_capacity(10);
+    let mut env_variables: Vec<String> = Vec::with_capacity(10);
 
     input
         .lines()
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .enumerate()
         .filter_map(|(idx, line)| {
-            if let Some(job) = parse_job(line, idx, job_args, env_variables.clone()) {
+            if let Some(job) = parse_job(line, idx, job_args, env_variables.len()) {
                 tab.jobs.push(job);
                 return None;
             } else {
                 if parse_env_var(line, &mut tab) {
-                    env_variables.push(Rc::new(line.to_string()));
+                    env_variables.push(line.to_string());
                     return None;
                 }
             };
@@ -219,7 +228,7 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
             warn!("Parsing error: {parsing_error}"); // TODO: better message
         });
 
-    Ok(tab)
+    Ok((tab, env_variables))
 }
 
 #[cfg(test)]
@@ -241,7 +250,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
-                    env_variables: vec![],
+                    env_variables_stop_at: 0,
                 }),
             ),
             (
@@ -254,7 +263,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
-                    env_variables: vec![],
+                    env_variables_stop_at: 0,
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -263,7 +272,7 @@ mod tests {
         let job_args: Option<Vec<&str>> = None;
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, &job_args, vec![]), result);
+            assert_eq!(parse_job(raw_job, 0, &job_args, 0), result);
         }
     }
 
@@ -280,7 +289,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
-                    env_variables: vec![],
+                    env_variables_stop_at: 0,
                 }),
             ),
             (
@@ -293,7 +302,7 @@ mod tests {
                     pid: None,
                     arg_num: -1,
                     tab_line: 0,
-                    env_variables: vec![],
+                    env_variables_stop_at: 0,
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -307,7 +316,7 @@ mod tests {
                     pid: None,
                     arg_num: 1,
                     tab_line: 0,
-                    env_variables: vec![],
+                    env_variables_stop_at: 0,
                 }),
             ),
         ];
@@ -315,7 +324,7 @@ mod tests {
         let job_args: Option<Vec<&str>> = Some(vec!["other", "custom"]);
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, &job_args, vec![]), result);
+            assert_eq!(parse_job(raw_job, 0, &job_args, 0), result);
         }
     }
 
@@ -323,10 +332,11 @@ mod tests {
     fn test_anacrontab() {
         let job_args: Option<Vec<&str>> = None;
 
-        let anacrontab2 = parse_anacrontab("anacrontab2", &job_args);
-        assert!(anacrontab2.is_ok());
+        let tab_result = parse_anacrontab("anacrontab2", &job_args);
+        assert!(tab_result.is_ok());
 
-        if let Ok(tab2) = anacrontab2 {
+        if let Ok((tab2, env_vars)) = tab_result {
+            assert!(ENVIRONMENT_VARIABLES.set(env_vars).is_ok());
             assert_eq!(tab2.random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
@@ -336,21 +346,33 @@ mod tests {
 
             if let Some(first_job) = tab2.jobs.first() {
                 assert_eq!(
-                    first_job.env_variables.first().map(|s| s.as_str()),
+                    get_environment_variables(first_job.env_variables_stop_at)
+                        .first()
+                        .map(|s| s.as_str()),
                     Some("SHELL=/bin/sh")
                 );
                 // assert_eq!(first_job.env_variables.last().map(|s|s.as_str()), Some("TEST_VAR=a"));
             }
 
             if let Some(third_job) = tab2.jobs.get(2) {
-                assert_eq!(third_job.env_variables.last().map(|s| s.as_str()), Some("TEST_VAR=b"));
+                assert_eq!(
+                    get_environment_variables(third_job.env_variables_stop_at)
+                        .last()
+                        .map(|s| s.as_str()),
+                    Some("TEST_VAR=b")
+                );
             }
         };
+    }
+
+    #[test]
+    fn test_wrong_anacrontab() {
+        let job_args: Option<Vec<&str>> = None;
 
         let wrongtab = parse_anacrontab("wrongtab", &job_args);
         assert!(wrongtab.is_ok());
 
-        if let Ok(tab3) = wrongtab {
+        if let Ok((tab3, _)) = wrongtab {
             assert!(tab3.jobs.is_empty());
         };
     }
