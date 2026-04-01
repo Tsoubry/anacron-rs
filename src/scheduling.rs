@@ -329,6 +329,12 @@ fn tend_children(
 }
 
 fn xputenv(env_string: &str) {
+    // must succeed, otherwise it's not a valid env variable string
+    if let Some(index) = env_string.find('=') {
+        let (key, value) = env_string.split_at(index);
+        let value = &value[1..];
+    };
+
     todo!()
 }
 

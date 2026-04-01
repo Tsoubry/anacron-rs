@@ -149,7 +149,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
                     }
                 }
                 "MAILTO" => {
-                    warn!("No support for mailing!");
+                    warn!("anacron: No mailing support in anacron-rs, not mailing output"); // TODO: might need to warn in a different place. 
                 }
                 _ => (),
             };
