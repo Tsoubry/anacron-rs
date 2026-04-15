@@ -328,20 +328,29 @@ fn tend_children(
     Ok(())
 }
 
-fn xputenv(env_string: &str) {
+fn xputenv(env_string: &str) -> ProcessResult<()> {
     // must succeed, otherwise it's not a valid env variable string
     if let Some(index) = env_string.find('=') {
         let (key, value) = env_string.split_at(index);
         let value = &value[1..];
     };
 
-    todo!()
+    // TODO
+    // std::env::set_var("FOO", "bar");
+
+    // Safer to give it via  Command::env to child process.
+    // can be done via: execve instead. But then the place where it can fail is on
+    // Probably a bug in Anacron. Multithreaded can cause race conditions on the env variable.
+
+    // OR: "Can't set the environment"
+
+    Ok(())
 }
 
 /// Setup the environment for the job according to /etc/anacrontab
 fn setup_env(job: &Job) -> ProcessResult<()> {
     for env in get_environment_variables(job.env_variables_stop_at)? {
-        xputenv(env.as_str())
+        xputenv(env.as_str())?
     }
 
     Ok(())
