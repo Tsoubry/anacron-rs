@@ -11,6 +11,7 @@ pub enum CriticalError {
     ArgError(String),
     NavigateRootError,
     ProgramRunError,
+    TsDirError(io::Error),
     TsFileOpenError(Rc<String>),
     TsFileCloseOnExecError(OsString, Errno),
     TsFileChownError(OsString),
@@ -34,9 +35,10 @@ impl std::fmt::Debug for CriticalError {
                 )
             }
             CriticalError::NavigateRootError => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRunError => write!(f, "execl() error"), /* TODO: awful message from the original */
+            CriticalError::ProgramRunError => write!(f, "execl() error"), // TODO: awful message from the original
             // anacron, better: an error occurred when
             // trying to run the command: {cmd}!
+            CriticalError::TsDirError(e) => write!(f, "Can't create spooldir(s): {e}"),
             CriticalError::TsFileOpenError(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFileCloseOnExecError(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
@@ -60,3 +62,9 @@ impl std::fmt::Display for CriticalError {
 }
 
 impl std::error::Error for CriticalError {}
+
+impl From<io::Error> for CriticalError {
+    fn from(value: io::Error) -> Self {
+        CriticalError::TsDirError(value)
+    }
+}

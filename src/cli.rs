@@ -31,9 +31,9 @@ impl Default for CliArgs<'_> {
             no_daemon: false,
             quiet: false,
             update_only: false,
-            anacrontab: "/etc/anacrontab", // TODO: ensure directory exists
+            anacrontab: "/etc/anacrontab",
             testing_only: false,
-            spooldir: "/var/spool/anacron", // TODO: ensure directory exists
+            spooldir: "/var/spool/anacron",
             quick_exit: false,
             jobs: None,
         }
@@ -61,8 +61,9 @@ impl<'a> CliArgs<'a> {
                 Opt::Short('q') => cli_args.quiet = true,
                 Opt::Short('u') => cli_args.update_only = true,
                 Opt::Short('t') => {
-                    if let Ok(value) = opts.value() {
-                        cli_args.anacrontab = value; // TODO: error if err
+                    match opts.value() {
+                        Ok(value) => cli_args.anacrontab = value,
+                        Err(_) => return Err(CriticalError::ArgError("for -t".to_string())), // usually an empty value
                     }
                 }
                 Opt::Short('V') => {

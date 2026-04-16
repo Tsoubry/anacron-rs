@@ -20,11 +20,10 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
+    ops::ensure_spool_dir,
     scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep},
     tabfile::{parse_anacrontab, set_environment_variables},
 };
-
-// TODO: check possibility of using small allocator?
 
 fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -61,6 +60,8 @@ fn main() -> ProcessResult<()> {
     if arguments.testing_only {
         return Ok(());
     }
+
+    ensure_spool_dir(&arguments.spooldir)?;
 
     let current_seconds = get_current_seconds();
 

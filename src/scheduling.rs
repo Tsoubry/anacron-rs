@@ -13,7 +13,7 @@ use chrono::{Local, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
-    unistd::{self, ForkResult, Pid, chdir, execv, execve, fork},
+    unistd::{self, ForkResult, Pid, chdir, execv, fork},
 };
 use signal_hook::{consts::signal::*, flag};
 
