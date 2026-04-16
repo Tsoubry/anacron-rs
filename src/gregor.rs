@@ -55,7 +55,7 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
 pub fn days_last_month() -> i32 {
     let now = Local::now();
     let year = now.year();
-    let month = now.month() as i32;
+    let month = now.month().cast_signed();
 
     match month {
         1 => DAYS_IN_MONTH[11],
@@ -67,7 +67,7 @@ pub fn days_last_month() -> i32 {
 pub fn days_this_month() -> i32 {
     let now = Local::now();
     let year = now.year();
-    let month = now.month() as i32;
+    let month = now.month().cast_signed();
 
     match month {
         2 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
@@ -97,6 +97,7 @@ pub fn record_start_date() {
     let now: DateTime<Local> = Local::now();
 
     let now_seconds = now.timestamp();
+    #[allow(clippy::cast_possible_truncation)]
     let now_days = (now_seconds / (24 * 60 * 60)) as i32; // safe downcast
 
     START_SECONDS

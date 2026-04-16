@@ -33,6 +33,7 @@ fn main() -> ProcessResult<()> {
 
     let pid = process::id();
 
+    #[allow(clippy::cast_possible_truncation)]
     let rng = SmallRng::seed_from_u64(pid as u64 + (now.as_nanos() as u64)); // safe to downcast
 
     let arguments = CliArgs::parse(argv::iter())?;
