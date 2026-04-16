@@ -134,10 +134,10 @@ pub fn consider_job(
 
     // no! try to grab the lock
     if lock_file(fd) {
-        return Ok(true);
+        Ok(true)
     } else {
         info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
-        return Ok(false);
+        Ok(false)
     }
 }
 
@@ -214,6 +214,8 @@ pub fn wait_jobs(
 }
 
 pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
+    // TODO: remove this clippy allow
+    #[allow(clippy::while_immutable_condition)]
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
@@ -318,10 +320,10 @@ fn tend_children(
 ) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array.iter_mut() {
-        if let Some(pid) = job.pid {
-            if let Some(status) = xwait(pid) {
-                tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
-            }
+        if let Some(pid) = job.pid
+            && let Some(status) = xwait(pid)
+        {
+            tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
         }
     }
 
@@ -348,7 +350,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
         }
     };
 
-    Err(CriticalError::SetEnvError)
+    Err(CriticalError::SetEnv)
 }
 
 /// Setup the environment for the job according to /etc/anacrontab
@@ -366,7 +368,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     setup_env(&job)?;
 
     unsafe {
-        match fork().map_err(|_| CriticalError::ForkError)? {
+        match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
                 // TODO: in_background = 1;
                 run_job(job)?;
@@ -386,7 +388,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
 #[allow(clippy::unwrap_used)]
 fn run_job(job: Job) -> ProcessResult<()> {
     if chdir("/").is_err() {
-        return Err(CriticalError::NavigateRootError);
+        return Err(CriticalError::NavigateRoot);
     }
 
     // Restore signal mask, what is this?
@@ -402,9 +404,9 @@ fn run_job(job: Job) -> ProcessResult<()> {
     // Execute the job command
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
-    let c_str_command = CString::new(command).map_err(|_| CriticalError::ProgramRunError)?;
+    let c_str_command = CString::new(command).map_err(|_| CriticalError::ProgramRun)?;
     if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), c_str_command.as_c_str()]).is_err() {
-        return Err(CriticalError::ProgramRunError);
+        return Err(CriticalError::ProgramRun);
     }
 
     Ok(())

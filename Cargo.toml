@@ -29,6 +29,7 @@ opt-level = "z"   # Optimize for size
 panic = "abort"   # Remove unwinding code for panics.
 strip = true      # Removes debug symbols (Cargo 1.64+)
 
+# TODO: deny everything
 [lints.clippy]
 # arithmetic_side_effects = "deny"
 # cast_possible_truncation = "deny"

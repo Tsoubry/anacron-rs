@@ -26,26 +26,27 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<O
     let file = OpenOptions::new()
         .read(true)
         .write(true)
-        .create(true)
+        .truncate(true)
         .mode(0o600)
         .open(&path)
-        .map_err(|_| CriticalError::TsFileOpenError(ident.clone()))?;
+        .map_err(|_| CriticalError::TsFileOpen(ident))?;
 
-    let fd = OwnedFd::try_from(file).map_err(|_| CriticalError::TsFileOpenError(ident))?;
+    // converting `File` to `OwnedFd` cannot fail
+    let fd = OwnedFd::from(file);
 
     // Set close-on-exec flag
     if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
-        return Err(CriticalError::TsFileCloseOnExecError(path.into_os_string(), e));
+        return Err(CriticalError::TsFileCloseOnExec(path.into_os_string(), e));
     }
 
     // Change ownership to current user and group
     if fchown(&fd, Some(getuid()), Some(getgid())).is_err() {
-        return Err(CriticalError::TsFileChownError(path.into_os_string()));
+        return Err(CriticalError::TsFileChown(path.into_os_string()));
     }
 
     // Set file permissions to 0600
     if let Err(e) = set_permissions(&path, Permissions::from_mode(0o600)) {
-        return Err(CriticalError::TsFilePermissionsError(path.into_os_string(), e));
+        return Err(CriticalError::TsFilePermissions(path.into_os_string(), e));
     }
 
     Ok(fd)
@@ -67,10 +68,9 @@ pub fn update_timestamp_file(
 
     // Truncate the file to overwrite existing contents
     file.set_len(0)
-        .map_err(|_| CriticalError::TsFileUpdateError(job_ident.clone()))?;
+        .map_err(|_| CriticalError::TsFileUpdate(job_ident.clone()))?;
 
-    writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month)
-        .map_err(|_| CriticalError::TsFileUpdateError(job_ident))?;
+    writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).map_err(|_| CriticalError::TsFileUpdate(job_ident))?;
 
     Ok(())
 }
@@ -81,7 +81,7 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
     let mut file = File::from(cloned_fd);
     let mut buf = [0u8; 8];
 
-    file.read(&mut buf[..])?;
+    file.read_exact(&mut buf[..])?;
 
     Ok(buf)
 }
