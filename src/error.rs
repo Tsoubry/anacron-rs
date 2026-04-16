@@ -17,6 +17,7 @@ pub enum CriticalError {
     TsFilePermissionsError(OsString, io::Error),
     TsFileUpdateError(Rc<String>),
     EnvVarGetSetError,
+    SetEnvError,
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -47,6 +48,7 @@ impl std::fmt::Debug for CriticalError {
                 f,
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
+            CriticalError::SetEnvError => write!(f, "Can't set the environment"),
         }
     }
 }

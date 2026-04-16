@@ -13,7 +13,7 @@ use chrono::{Local, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
-    unistd::{self, ForkResult, Pid, chdir, execv, fork},
+    unistd::{self, ForkResult, Pid, chdir, execv, execve, fork},
 };
 use signal_hook::{consts::signal::*, flag};
 
@@ -328,29 +328,33 @@ fn tend_children(
     Ok(())
 }
 
-fn xputenv(env_string: &str) -> ProcessResult<()> {
+fn x_put_env(env_string: &str) -> ProcessResult<()> {
     // must succeed, otherwise it's not a valid env variable string
     if let Some(index) = env_string.find('=') {
         let (key, value) = env_string.split_at(index);
         let value = &value[1..];
+
+        // Set the environmental variable
+        // Can be done with execve in run_job instead, but then the place where it can fail is not here.
+
+        // set_var can panic, so run checks before that
+        if !key.is_empty() && !key.contains('\0') && !value.contains('\0') {
+            // SAFETY: This is safe to call in a single threaded function, which this is.
+            // Everything runs sequentially and env vars are read only at a later stage in run_job
+            unsafe {
+                std::env::set_var(key, value);
+            }
+            return Ok(());
+        }
     };
 
-    // TODO
-    // std::env::set_var("FOO", "bar");
-
-    // Safer to give it via  Command::env to child process.
-    // can be done via: execve instead. But then the place where it can fail is on
-    // Probably a bug in Anacron. Multithreaded can cause race conditions on the env variable.
-
-    // OR: "Can't set the environment"
-
-    Ok(())
+    Err(CriticalError::SetEnvError)
 }
 
 /// Setup the environment for the job according to /etc/anacrontab
 fn setup_env(job: &Job) -> ProcessResult<()> {
     for env in get_environment_variables(job.env_variables_stop_at)? {
-        xputenv(env.as_str())?
+        x_put_env(env.as_str())?
     }
 
     Ok(())
