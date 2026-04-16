@@ -107,7 +107,6 @@ pub fn record_start_date() {
         .set(now_days)
         .expect("Can't set days, this should never happen!");
 
-    // TODO: Run get_current_date only once during the duration of the program
     let (year, month, day) = get_current_date(&now);
     debug!("Anacron started on {:04}-{:02}-{:02}", year, month, day);
 }

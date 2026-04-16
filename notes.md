@@ -1,6 +1,5 @@
 # Notes
 
-
 On the process.
 
 ## Compiling the Original Anacron
@@ -8,21 +7,22 @@ On the process.
 Not so straightforward for non-clang developers.
 Instructions are there.
 
-1. I had to install automake first. Then run automake.sh
-2. I had to run a script ./configure.sh with various configuration.
+1. I had to install automake first. Then run `automake.sh`
+2. I had to run a script `./configure.sh` with various configuration.
 3. Then run make and make install.
-
 
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
 - Deciding on how close to keep to the original code. For instance:
   - Use libc/nix crates or use Rusts' std or a third-party crate?
-  - There are some global variables for storing time info. However, it is really inconsistent and could cause UB.
+  - There are some global variables for storing time info. However, it is really inconsistent
+  and could cause undefined behavior.
   - Do error handling and follow best practices or not?
   - Use unsafe or not? You can do everything using libc, but then you have exactly the same result as the original,
   just in Rust now. So no point really in doing that.
-  - To Panic or not? The original code uses process::exit(1), but Rust includes panic handling anyway in binary, so what to do?
+  - To Panic or not? The original code uses process::exit(1), but Rust includes panic handling anyway in binary,
+  so what to do?
 
 ## Code Conversion
 
@@ -32,9 +32,11 @@ I could use the original qsort from libc. But that's unsafe and it's still not v
 
 ### Using Chrono
 
-I can save up about 50kb in binary size when leaving out Chrono: do it or not?
+I can save up about 50kb in binary size when leaving out Chrono: TODO?
 
-TODO
+### Unsafe
+
+Focus on why we use some 'unsafe' in some places, and why it's ok.
 
 ## Differences with the Original Anacron
 
