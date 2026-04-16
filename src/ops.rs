@@ -1,5 +1,5 @@
 use std::{
-    fs::{File, OpenOptions, Permissions, set_permissions},
+    fs::{self, File, OpenOptions, Permissions, set_permissions},
     io::{self, Read, Write},
     os::unix::{
         fs::{OpenOptionsExt, PermissionsExt},
@@ -84,4 +84,9 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
     file.read(&mut buf[..])?;
 
     Ok(buf)
+}
+
+pub fn ensure_spool_dir(spooldir: &str) -> io::Result<()> {
+    let path = Path::new(spooldir);
+    fs::create_dir_all(path)
 }
