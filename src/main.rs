@@ -27,7 +27,7 @@ use crate::{
 
 fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-
+    
     let pid = process::id();
 
     let rng = SmallRng::seed_from_u64(pid as u64 + (now.as_nanos() as u64)); // safe to downcast
@@ -54,8 +54,6 @@ fn main() -> ProcessResult<()> {
     let (mut tab, env_vars) = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
     set_environment_variables(env_vars)?;
     tab.arrange_jobs(&arguments)?;
-
-    // TODO: jobs are now modified, check if no issues because of that later on
 
     if arguments.testing_only {
         return Ok(());
