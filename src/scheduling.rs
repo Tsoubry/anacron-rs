@@ -69,7 +69,7 @@ pub fn consider_job(
 
         // if day_delta is negative, we assume there was a clock skew and re-run any affected jobs
         // otherwise we check if the job's time has come
-        if day_delta >= 0 && day_delta < (period_days as i32) {
+        if day_delta >= 0 && day_delta < (period_days.cast_signed()) {
             // yes, skip job
             return Ok(false);
         }
