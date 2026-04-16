@@ -39,14 +39,14 @@ type EnvVars = Vec<String>;
 static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
 
 pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
-    let all_env_vars = ENVIRONMENT_VARIABLES.get().ok_or(CriticalError::EnvVarGetSetError)?;
+    let all_env_vars = ENVIRONMENT_VARIABLES.get().ok_or(CriticalError::EnvVarGetSet)?;
     Ok(&all_env_vars[..stop_at])
 }
 
 pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
     ENVIRONMENT_VARIABLES
         .set(env_vars)
-        .or(ProcessResult::Err(CriticalError::EnvVarGetSetError))?;
+        .or(ProcessResult::Err(CriticalError::EnvVarGetSet))?;
     Ok(())
 }
 
@@ -75,7 +75,7 @@ fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
         return ord;
     }
 
-    return job1.tab_line.cmp(&job2.tab_line);
+    job1.tab_line.cmp(&job2.tab_line)
 }
 
 #[derive(Debug)]
@@ -94,7 +94,7 @@ impl Anacrontab {
                 && (cli_args.update_only
                     || cli_args.testing_only
                     || consider_job(
-                        &job,
+                        job,
                         cli_args,
                         &self.preferred_hour,
                         &self.start_hours,
@@ -117,10 +117,10 @@ impl Anacrontab {
 fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
     let mut splitted = line.split('-');
 
-    if let Some(start) = splitted.next().and_then(|s| s.parse().ok()) {
-        if let Some(end) = splitted.next().and_then(|s| s.parse().ok()) {
-            return Some((start, end));
-        };
+    if let Some(start) = splitted.next().and_then(|s| s.parse().ok())
+        && let Some(end) = splitted.next().and_then(|s| s.parse().ok())
+    {
+        return Some((start, end));
     };
 
     None
@@ -129,33 +129,33 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
 fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     let mut split_env_var = line.split('=');
 
-    if let Some(key) = split_env_var.next() {
-        if let Some(value) = split_env_var.next() {
-            match key {
-                "RANDOM_DELAY" => {
-                    if let Ok(parsed) = value.parse() {
-                        tab.random_delay = Some(parsed);
-                    }
+    if let Some(key) = split_env_var.next()
+        && let Some(value) = split_env_var.next()
+    {
+        match key {
+            "RANDOM_DELAY" => {
+                if let Ok(parsed) = value.parse() {
+                    tab.random_delay = Some(parsed);
                 }
-                "START_HOURS_RANGE" => {
-                    if let Some(range) = parse_start_hours(value) {
-                        (tab.start_hours, tab.start_hours_end) = (Some(range.0), Some(range.1));
-                    };
+            }
+            "START_HOURS_RANGE" => {
+                if let Some(range) = parse_start_hours(value) {
+                    (tab.start_hours, tab.start_hours_end) = (Some(range.0), Some(range.1));
+                };
+            }
+            "PREFERRED_HOUR" => {
+                if let Ok(parsed) = value.parse() {
+                    // TODO imo this should error if not correctly parsed
+                    tab.preferred_hour = Some(parsed);
                 }
-                "PREFERRED_HOUR" => {
-                    if let Ok(parsed) = value.parse() {
-                        // TODO imo this should error if not correctly parsed
-                        tab.preferred_hour = Some(parsed);
-                    }
-                }
-                "MAILTO" => {
-                    warn!("anacron: No mailing support in anacron-rs, not mailing output"); // TODO: might need to warn in a different place. 
-                }
-                _ => (),
-            };
+            }
+            "MAILTO" => {
+                warn!("anacron: No mailing support in anacron-rs, not mailing output"); // TODO: might need to warn in a different place. 
+            }
+            _ => (),
+        };
 
-            return true;
-        }
+        return true;
     }
 
     false
@@ -164,35 +164,31 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
 fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_variables_stop_at: usize) -> Option<Job> {
     let mut split_job = line.split_whitespace();
 
-    if let Some(period_raw) = split_job.next() {
-        if let Some(delay_raw) = split_job.next() {
-            if let Some(id_raw) = split_job.next() {
-                if let Some(command) = split_job.next() {
-                    if let Ok(period) = Period::try_from(period_raw) {
-                        let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
+    if let Some(period_raw) = split_job.next()
+        && let Some(delay_raw) = split_job.next()
+        && let Some(id_raw) = split_job.next()
+        && let Some(command) = split_job.next()
+        && let Ok(period) = Period::try_from(period_raw)
+    {
+        let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
-                        if let Ok(delay) = delay_raw.parse() {
-                            let arg_num = job_args
-                                .as_ref()
-                                .map(|jobs| jobs.iter().position(|i| *i == id_raw))
-                                .flatten()
-                                .and_then(|x| isize::try_from(x).ok())
-                                .unwrap_or(-1);
+        if let Ok(delay) = delay_raw.parse() {
+            let arg_num = job_args
+                .as_ref()
+                .and_then(|jobs| jobs.iter().position(|i| *i == id_raw))
+                .and_then(|x| isize::try_from(x).ok())
+                .unwrap_or(-1);
 
-                            return Some(Job {
-                                period,
-                                delay,
-                                identifier: Rc::new(id_raw.to_string()),
-                                command: full_command,
-                                pid: None,
-                                arg_num,
-                                tab_line,
-                                env_variables_stop_at,
-                            });
-                        }
-                    }
-                }
-            }
+            return Some(Job {
+                period,
+                delay,
+                identifier: Rc::new(id_raw.to_string()),
+                command: full_command,
+                pid: None,
+                arg_num,
+                tab_line,
+                env_variables_stop_at,
+            });
         }
     }
 
@@ -201,7 +197,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: &Option<Vec<&str>>, env_vari
 
 pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars)> {
     // read in everything all at once on purpose. No point to use a bufreader
-    let input = read_to_string(path).map_err(|_| CriticalError::TabFileError(path.to_string()))?;
+    let input = read_to_string(path).map_err(|_| CriticalError::TabFile(path.to_string()))?;
 
     let mut tab = Anacrontab {
         random_delay: None,

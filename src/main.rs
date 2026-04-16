@@ -1,3 +1,6 @@
+// TODO: remove clippy allows
+#![allow(unused)]
+
 mod cli;
 mod error;
 mod gregor;
@@ -27,7 +30,7 @@ use crate::{
 
 fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    
+
     let pid = process::id();
 
     let rng = SmallRng::seed_from_u64(pid as u64 + (now.as_nanos() as u64)); // safe to downcast
@@ -44,14 +47,14 @@ fn main() -> ProcessResult<()> {
         // SAFETY: should be ok due to:
         // - single threaded up to this point
         // - no locks or other weird things
-        daemon(true, true).map_err(|_| CriticalError::ForkError)?;
+        daemon(true, true).map_err(|_| CriticalError::Fork)?;
     } else {
         init_simplelog(); // TODO: "normal" logger
     };
 
     record_start_date();
 
-    let (mut tab, env_vars) = parse_anacrontab(&arguments.anacrontab, &arguments.jobs)?;
+    let (mut tab, env_vars) = parse_anacrontab(arguments.anacrontab, &arguments.jobs)?;
     set_environment_variables(env_vars)?;
     tab.arrange_jobs(&arguments)?;
 
@@ -59,12 +62,12 @@ fn main() -> ProcessResult<()> {
         return Ok(());
     }
 
-    ensure_spool_dir(&arguments.spooldir)?;
+    ensure_spool_dir(arguments.spooldir)?;
 
     let current_seconds = get_current_seconds();
 
     if arguments.update_only {
-        fake_jobs(tab.jobs, &arguments.spooldir, *current_seconds)?;
+        fake_jobs(tab.jobs, arguments.spooldir, *current_seconds)?;
         return Ok(());
     }
 

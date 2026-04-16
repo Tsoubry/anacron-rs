@@ -48,7 +48,7 @@ impl<'a> CliArgs<'a> {
 
         let mut opts = Options::new(input_args);
 
-        while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParseError)? {
+        while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParse)? {
             match opt {
                 Opt::Short('h') => {
                     print_usage();
@@ -63,7 +63,7 @@ impl<'a> CliArgs<'a> {
                 Opt::Short('t') => {
                     match opts.value() {
                         Ok(value) => cli_args.anacrontab = value,
-                        Err(_) => return Err(CriticalError::ArgError("for -t".to_string())), // usually an empty value
+                        Err(_) => return Err(CriticalError::Arg("for -t".to_string())), // usually an empty value
                     }
                 }
                 Opt::Short('V') => {
@@ -76,7 +76,7 @@ impl<'a> CliArgs<'a> {
                         cli_args.spooldir = value;
                     }
                 }
-                _ => return Err(CriticalError::ArgError(opt.to_string())),
+                _ => return Err(CriticalError::Arg(opt.to_string())),
             }
         }
 
