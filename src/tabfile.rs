@@ -39,8 +39,10 @@ type EnvVars = Vec<String>;
 static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
 
 pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
-    let all_env_vars = ENVIRONMENT_VARIABLES.get().ok_or(CriticalError::EnvVarGetSet)?;
-    Ok(&all_env_vars[..stop_at])
+    ENVIRONMENT_VARIABLES
+        .get()
+        .and_then(|all_env_vars| all_env_vars.get(..stop_at))
+        .ok_or(CriticalError::EnvVarGetSet)
 }
 
 pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {

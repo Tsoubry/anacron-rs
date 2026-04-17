@@ -57,6 +57,7 @@ pub fn days_last_month() -> i32 {
     let year = now.year();
     let month = now.month().cast_signed();
 
+    // This seems to be completely wrong, it was AI generated I believe...
     match month {
         1 => DAYS_IN_MONTH[11],
         3 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
