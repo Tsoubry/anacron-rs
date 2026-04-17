@@ -99,7 +99,7 @@ pub fn consider_job(
                 Period::Days(_) => unreachable!(),
             };
 
-            println!("Checking against {} with {}", day_delta, period);
+            println!("Checking against {day_delta} with {period}");
             if day_delta < period && day_delta != bypass {
                 return Ok(false);
             }
@@ -145,10 +145,7 @@ pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of
     // no locking needed
     let fd = open_timestamp_file(spooldir, ident.clone())?;
     update_timestamp_file(fd, ident.clone(), year, month, day_of_month)?;
-    info!(
-        "Updated timestamp for job '{ident}' to {:04}{:02}{:02}",
-        year, month, day_of_month
-    );
+    info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}");
     Ok(())
 }
 
@@ -282,7 +279,7 @@ fn xwait(pid: Pid) -> Option<i32> {
         Ok(WaitStatus::Signaled(_, signal, _)) => todo!(), // Some(-signal as i32),
         Ok(_) => None,                                     // Still running
         Err(err) => {
-            eprintln!("waitpid() error: {}", err);
+            eprintln!("waitpid() error: {err}");
             None
         }
     }

@@ -89,8 +89,8 @@ impl<'a> CliArgs<'a> {
 
 fn print_usage() {
     println!("Usage:");
-    println!(" {} [options] [job] ...", PROGRAM_NAME);
-    println!(" {} -T [-t anacrontab-file]", PROGRAM_NAME);
+    println!(" {PROGRAM_NAME} [options] [job] ...");
+    println!(" {PROGRAM_NAME} -T [-t anacrontab-file]");
     println!("\nOptions:");
     println!(" -s         Serialize execution of jobs");
     println!(" -f         Force execution of jobs, even before their time");
