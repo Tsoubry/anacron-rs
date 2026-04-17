@@ -11,6 +11,7 @@ pub enum CriticalError {
     Arg(String),
     NavigateRoot,
     ProgramRun(String, Errno),
+    Command(String),
     TsDir(io::Error),
     TsFileOpen(Rc<String>),
     TsFileCloseOnExec(OsString, Errno),
@@ -39,6 +40,7 @@ impl std::fmt::Debug for CriticalError {
             CriticalError::ProgramRun(cmd, errno) => {
                 write!(f, "execl() error: '{errno}' when trying to run command: {cmd}")
             }
+            CriticalError::Command(cmd) => write!(f, "invalid command: {cmd}"),
             CriticalError::TsDir(e) => write!(f, "Can't create spooldir(s): {e}"),
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFileCloseOnExec(path, errno) => {
