@@ -220,11 +220,10 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
             if let Some(job) = parse_job(line, idx, job_args, env_variables.len()) {
                 tab.jobs.push(job);
                 return None;
-            } else {
-                if parse_env_var(line, &mut tab) {
-                    env_variables.push(line.to_string());
-                    return None;
-                }
+            }
+            if parse_env_var(line, &mut tab) {
+                env_variables.push(line.to_string());
+                return None;
             };
 
             Some(line)

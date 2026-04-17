@@ -44,7 +44,7 @@ impl<'a> CliArgs<'a> {
     pub fn parse(args: Iter) -> ProcessResult<Self> {
         let mut cli_args = Self::default();
 
-        let input_args = args.skip(1).flat_map(|os| os.to_str()); // avoid annoying utf-conversion fails
+        let input_args = args.skip(1).filter_map(|os| os.to_str()); // avoid annoying utf-conversion fails
 
         let mut opts = Options::new(input_args);
 
@@ -81,7 +81,7 @@ impl<'a> CliArgs<'a> {
         }
 
         if !opts.is_empty() {
-            cli_args.jobs = Some(opts.positionals().collect())
+            cli_args.jobs = Some(opts.positionals().collect());
         }
         Ok(cli_args)
     }
@@ -111,5 +111,5 @@ fn print_version() {
     println!("Anacron {version}");
     println!(
         "Anacron-rs is an Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
-    )
+    );
 }
