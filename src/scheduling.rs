@@ -9,7 +9,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use chrono::{Local, TimeZone, Timelike};
+use chrono::{DateTime, Local, MappedLocalTime, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
@@ -107,7 +107,7 @@ pub fn consider_job(
 
         let jobtime = get_current_seconds() + job.delay as i64 * 60;
 
-        let ts = Local.timestamp_opt(jobtime as i64, 0).unwrap(); // TODO: remove chrono dependeny once possible
+        let ts = parse_timestamp(jobtime)?;
 
         if let Some(pref_hour) = preferred_hour
             && !cli_args.now
@@ -154,7 +154,7 @@ pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of
 
 pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessResult<()> {
     for job in jobs {
-        let now = Local.timestamp_opt(start_seconds, 0).unwrap(); // getting datetime from seconds should never fail
+        let now = parse_timestamp(start_seconds)?;
         let (year, month, day) = get_current_date(&now);
         fake_job(spooldir, job.identifier, year, month, day)?;
     }
@@ -241,7 +241,7 @@ pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
         return Ok(());
     }
     let start = SystemTime::now();
-    while start.elapsed().unwrap().as_secs() < n as u64 {
+    while keep_waiting(start, n) {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             // tend_children(); // TODO
@@ -253,6 +253,13 @@ pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
     GOT_SIGALRM.store(false, Ordering::Relaxed);
 
     Ok(())
+}
+
+fn keep_waiting(start: SystemTime, n: i64) -> bool {
+    if let Ok(duration) = start.elapsed() {
+        return duration.as_secs() < n as u64;
+    }
+    true
 }
 
 pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
@@ -410,4 +417,12 @@ fn run_job(job: Job) -> ProcessResult<()> {
     }
 
     Ok(())
+}
+
+fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
+    match Local.timestamp_opt(seconds, 0) {
+        MappedLocalTime::Single(ts) => Ok(ts),
+        MappedLocalTime::None => Err(CriticalError::TimestampParse(seconds)),
+        _ => unreachable!(),
+    }
 }

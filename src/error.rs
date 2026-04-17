@@ -19,6 +19,7 @@ pub enum CriticalError {
     TsFileUpdate(Rc<String>),
     EnvVarGetSet,
     SetEnv,
+    TimestampParse(i64),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
@@ -51,6 +52,10 @@ impl std::fmt::Debug for CriticalError {
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
+            CriticalError::TimestampParse(time) => write!(
+                f,
+                "Something's wrong with either the system clock or the job delay. Jobtime of {time} is out of range for parsing into a timestamp."
+            ),
         }
     }
 }
