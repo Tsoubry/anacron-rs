@@ -127,6 +127,11 @@ pub fn get_current_days<'a>() -> &'a i32 {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        ops::Deref,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
     use super::*;
 
     #[test]
@@ -166,5 +171,16 @@ mod tests {
         let _ = days_this_year(); // Ensures function runs without panic
     }
 
-    // TODO: add test that record_start_date is similar to what std::time::SystemTime::now() returns
+    #[test]
+    fn test_record_start_date() {
+        record_start_date();
+        let time_now = SystemTime::now();
+
+        let time_now_secs = time_now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        let start_secs = *START_SECONDS
+            .get()
+            .expect("Can't get seconds, this should never happen!");
+
+        assert!(start_secs as u64 == time_now_secs || start_secs as u64 == time_now_secs + 1);
+    }
 }
