@@ -99,9 +99,9 @@ impl Anacrontab {
                     || consider_job(
                         job,
                         cli_args,
-                        &self.preferred_hour,
-                        &self.start_hours,
-                        &self.start_hours_end,
+                        self.preferred_hour,
+                        self.start_hours,
+                        self.start_hours_end,
                     )
                     .unwrap()) // TODO: fix this unwrap!
         });
