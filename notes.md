@@ -38,10 +38,25 @@ I can save up about 50kb in binary size when leaving out Chrono: TODO?
 
 Focus on why we use some 'unsafe' in some places, and why it's ok.
 
+### Forking in Linux
+
+Explain more
+
+- Fork process for each job
+- Daemon
+
+### Interesting and Very Weird Behavior in Execl
+
+- See execv in Nix, it returns a Result<Infallible>. This is essentially a Result that will only error out.
+However due to how exec functions work they never return in case of successful execution.
+So Rust never even reaches that error.
+Extremely weird. Makes it very hard/impossible to do correct and consistent error handling.
+
 ## Differences with the Original Anacron
 
 - No Sendmail functionality. I thought it was stupid and an old construct.
 It was also mingled together with the actual job running code.
+- Binary sizes + reasons.
 
 ## Fuzzing
 

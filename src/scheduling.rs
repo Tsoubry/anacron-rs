@@ -393,7 +393,6 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
-#[allow(clippy::unwrap_used)]
 fn run_job(job: Job) -> ProcessResult<()> {
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRoot);
@@ -419,27 +418,29 @@ fn run_command(command: String) -> ProcessResult<()> {
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 
-    let c_str_command = CString::new(command).unwrap();
-
     let null: *mut c_char = ptr::null_mut();
 
-    // There is no execl in nix package. But I want the EXACT same command.
-    unsafe {
-        libc::execl(
-            shell.as_ptr(),
-            shell.as_ptr(),
-            arg1.as_ptr(),
-            c_str_command.as_ptr(),
-            null,
-        )
-    };
+    if let Ok(c_str_command) = CString::new(command.as_str()) {
+        // There is no execl in the nix crate. But I want the EXACT same command as Anacron.
+        unsafe {
+            libc::execl(
+                shell.as_ptr(),
+                shell.as_ptr(),
+                arg1.as_ptr(),
+                c_str_command.as_ptr(),
+                null,
+            )
+        };
 
-    let errno = Errno::last();
-    println!("HELLO errno: {errno}");
+        // The behavior of exec functions is really weird,
+        // see <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
 
-    // return Err(errno) TODO return as CriticalError::ProgramRun
+        // The code never actually reaches beyond this point in case of success.
+        // FIXME: I don't think it even gets here in case of an error.
+        return Err(CriticalError::ProgramRun(command, Errno::last()));
+    }
 
-    Ok(())
+    Err(CriticalError::Command(command))
 }
 
 fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
@@ -454,9 +455,8 @@ fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
 mod tests {
     use super::*;
 
-    // FIXME: There is something weird with these type of tests, tricky to run
-    // #[test]
-    // fn test_run_command() {
-    //     run_command(String::from("/bin/true"));
-    // }
+    #[test]
+    fn test_run_command() {
+        assert!(run_command(String::from("/bin/true")).is_ok());
+    }
 }
