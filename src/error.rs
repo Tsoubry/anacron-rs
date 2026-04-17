@@ -10,7 +10,7 @@ pub enum CriticalError {
     ArgParse,
     Arg(String),
     NavigateRoot,
-    ProgramRun,
+    ProgramRun(String, Errno),
     TsDir(io::Error),
     TsFileOpen(Rc<String>),
     TsFileCloseOnExec(OsString, Errno),
@@ -36,9 +36,9 @@ impl std::fmt::Debug for CriticalError {
                 )
             }
             CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRun => write!(f, "execl() error"), // TODO: awful message from the original
-            // anacron, better: an error occurred when
-            // trying to run the command: {cmd}!
+            CriticalError::ProgramRun(cmd, errno) => {
+                write!(f, "execl() error: '{errno}' when trying to run command: {cmd}")
+            }
             CriticalError::TsDir(e) => write!(f, "Can't create spooldir(s): {e}"),
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFileCloseOnExec(path, errno) => {

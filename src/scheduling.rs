@@ -1,5 +1,7 @@
 use std::{
     ffi::CString,
+    os::raw::c_char,
+    ptr,
     rc::Rc,
     sync::{
         Arc,
@@ -12,6 +14,7 @@ use std::{
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone, Timelike};
 use log::{debug, info};
 use nix::{
+    errno::Errno,
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{self, ForkResult, Pid, chdir, execv, fork},
 };
@@ -406,13 +409,35 @@ fn run_job(job: Job) -> ProcessResult<()> {
 
     let Job { command, .. } = job;
 
-    // Execute the job command
+    run_command(command)?;
+
+    Ok(())
+}
+
+#[allow(clippy::unwrap_used)]
+fn run_command(command: String) -> ProcessResult<()> {
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
-    let c_str_command = CString::new(command).map_err(|_| CriticalError::ProgramRun)?;
-    if execv(&shell, &[shell.as_c_str(), arg1.as_c_str(), c_str_command.as_c_str()]).is_err() {
-        return Err(CriticalError::ProgramRun);
-    }
+
+    let c_str_command = CString::new(command).unwrap();
+
+    let null: *mut c_char = ptr::null_mut();
+
+    // There is no execl in nix package. But I want the EXACT same command.
+    unsafe {
+        libc::execl(
+            shell.as_ptr(),
+            shell.as_ptr(),
+            arg1.as_ptr(),
+            c_str_command.as_ptr(),
+            null,
+        )
+    };
+
+    let errno = Errno::last();
+    println!("HELLO errno: {errno}");
+
+    // return Err(errno) TODO return as CriticalError::ProgramRun
 
     Ok(())
 }
@@ -423,4 +448,15 @@ fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
         MappedLocalTime::None => Err(CriticalError::TimestampParse(seconds)),
         MappedLocalTime::Ambiguous(_, _) => unreachable!(),
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FIXME: There is something weird with these type of tests, tricky to run
+    // #[test]
+    // fn test_run_command() {
+    //     run_command(String::from("/bin/true"));
+    // }
 }
