@@ -31,7 +31,7 @@ strip = true      # Removes debug symbols (Cargo 1.64+)
 
 # TODO: deny everything
 [lints.clippy]
-# arithmetic_side_effects = "deny"
+arithmetic_side_effects = "allow"
 cast_possible_truncation = "deny"
 cast_possible_wrap = "deny"
 cast_precision_loss = "deny"
@@ -39,7 +39,7 @@ cast_sign_loss = "deny"
 checked_conversions = "deny"
 expect_used = "allow"
 indexing_slicing = "deny"
-# integer_division = "deny"
+integer_division = "allow"
 join_absolute_paths = "deny"
 option_env_unwrap = "deny"
 panicking_unwrap = "deny"
@@ -48,4 +48,4 @@ transmute_ptr_to_ref = "deny"
 transmute_undefined_repr = "deny"
 unchecked_time_subtraction = "deny"
 uninit_vec = "deny"
-# unwrap_used = "deny"
+unwrap_used = "deny"

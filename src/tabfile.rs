@@ -90,6 +90,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
+    #[allow(clippy::unwrap_used)]
     pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
         self.jobs.retain(|job| {
             job.arg_num != -1
