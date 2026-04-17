@@ -15,7 +15,10 @@ use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{self, ForkResult, Pid, chdir, execv, fork},
 };
-use signal_hook::{consts::signal::*, flag};
+use signal_hook::{
+    consts::signal::{SIGALRM, SIGCHLD, SIGUSR1},
+    flag,
+};
 
 use crate::{
     cli::CliArgs,
@@ -35,9 +38,9 @@ static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 pub fn consider_job(
     job: &Job,
     cli_args: &CliArgs,
-    preferred_hour: &Option<u32>,
-    start_hours: &Option<u32>,
-    start_hours_end: &Option<u32>,
+    preferred_hour: Option<u32>,
+    start_hours: Option<u32>,
+    start_hours_end: Option<u32>,
 ) -> ProcessResult<bool> {
     let fd = open_timestamp_file(cli_args.spooldir, job.identifier.clone())?;
 
@@ -105,13 +108,13 @@ pub fn consider_job(
             }
         }
 
-        let jobtime = get_current_seconds() + job.delay as i64 * 60;
+        let jobtime = get_current_seconds() + i64::from(job.delay) * 60;
 
         let ts = parse_timestamp(jobtime)?;
 
         if let Some(pref_hour) = preferred_hour
             && !cli_args.now
-            && &ts.hour() != pref_hour
+            && ts.hour() != pref_hour
         {
             debug!(
                 "The job's {} preferred hour {} was missed, skipping the job.",
@@ -122,7 +125,7 @@ pub fn consider_job(
 
         if let (Some(start), Some(end)) = (start_hours, start_hours_end)
             && !cli_args.now
-            && (&ts.hour() < start || &ts.hour() >= end)
+            && (ts.hour() < start || ts.hour() >= end)
         {
             debug!(
                 "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
@@ -160,13 +163,13 @@ pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessR
 }
 
 pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
-    jobs.iter().for_each(|job| {
+    for job in jobs.iter() {
         if now {
             info!("Will run job {}", job.identifier);
         } else {
             info!("Will run job `{}' in {} min.", job.identifier, job.delay);
         }
-    });
+    }
 
     if serialize {
         info!("Jobs will be executed sequentially");
@@ -264,7 +267,7 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
         return 0;
     }
 
-    let job_time = start_sec + delay as i64 * 60;
+    let job_time = start_sec + i64::from(delay) * 60;
 
     if job_time <= start_sec {
         return 0;
