@@ -40,7 +40,7 @@ impl Default for CliArgs<'_> {
     }
 }
 
-impl<'a> CliArgs<'a> {
+impl CliArgs<'_> {
     pub fn parse(args: Iter) -> ProcessResult<Self> {
         let mut cli_args = Self::default();
 

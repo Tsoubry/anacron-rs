@@ -163,7 +163,7 @@ pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessR
 }
 
 pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
-    for job in jobs.iter() {
+    for job in jobs {
         if now {
             info!("Will run job {}", job.identifier);
         } else {
