@@ -303,11 +303,11 @@ fn tend_job(
     // TODO: cleanup, maybe start owning job
 
     if status == 0 {
-        info!("Job `{}` terminated", &job.identifier)
+        info!("Job `{}` terminated", &job.identifier);
     } else if status > 0 {
-        info!("Job `{}` terminated (exit status: {})", &job.identifier, status)
+        info!("Job `{}` terminated (exit status: {})", &job.identifier, status);
     } else {
-        info!("Job `{}` terminated due to signal {}", &job.identifier, -status)
+        info!("Job `{}` terminated due to signal {}", &job.identifier, -status);
     };
 
     job.pid = None;
@@ -363,7 +363,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
 /// Setup the environment for the job according to /etc/anacrontab
 fn setup_env(job: &Job) -> ProcessResult<()> {
     for env in get_environment_variables(job.env_variables_stop_at)? {
-        x_put_env(env.as_str())?
+        x_put_env(env.as_str())?;
     }
 
     Ok(())
