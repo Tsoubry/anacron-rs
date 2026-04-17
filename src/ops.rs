@@ -70,7 +70,7 @@ pub fn update_timestamp_file(
     file.set_len(0)
         .map_err(|_| CriticalError::TsFileUpdate(job_ident.clone()))?;
 
-    writeln!(file, "{:04}{:02}{:02}", year, month, day_of_month).map_err(|_| CriticalError::TsFileUpdate(job_ident))?;
+    writeln!(file, "{year:04}{month:02}{day_of_month:02}").map_err(|_| CriticalError::TsFileUpdate(job_ident))?;
 
     Ok(())
 }

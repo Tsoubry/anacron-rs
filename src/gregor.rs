@@ -112,7 +112,7 @@ pub fn record_start_date() {
         .expect("Can't set days, this should never happen!");
 
     let (year, month, day) = get_current_date(&now);
-    debug!("Anacron started on {:04}-{:02}-{:02}", year, month, day);
+    debug!("Anacron started on {year:04}-{month:02}-{day:02}");
 }
 
 pub fn get_current_seconds<'a>() -> &'a i64 {
