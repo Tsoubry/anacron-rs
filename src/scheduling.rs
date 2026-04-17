@@ -257,7 +257,7 @@ pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
 
 fn keep_waiting(start: SystemTime, n: i64) -> bool {
     if let Ok(duration) = start.elapsed() {
-        return duration.as_secs() < n as u64;
+        return duration.as_secs() < n.cast_unsigned();
     }
     true
 }
