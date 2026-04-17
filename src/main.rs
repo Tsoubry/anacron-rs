@@ -55,7 +55,7 @@ fn main() -> ProcessResult<()> {
 
     record_start_date();
 
-    let (mut tab, env_vars) = parse_anacrontab(arguments.anacrontab, &arguments.jobs)?;
+    let (mut tab, env_vars) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;
     tab.arrange_jobs(&arguments)?;
 
