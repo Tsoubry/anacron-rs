@@ -302,12 +302,10 @@ fn tend_job(
 
     // TODO: cleanup, maybe start owning job
 
-    if status == 0 {
-        info!("Job `{}` terminated", &job.identifier);
-    } else if status > 0 {
-        info!("Job `{}` terminated (exit status: {})", &job.identifier, status);
-    } else {
-        info!("Job `{}` terminated due to signal {}", &job.identifier, -status);
+    match status {
+        0 => info!("Job `{}` terminated", &job.identifier),
+        _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
+        _ => info!("Job `{}` terminated due to signal {}", &job.identifier, -status),
     }
 
     job.pid = None;
@@ -423,6 +421,6 @@ fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
     match Local.timestamp_opt(seconds, 0) {
         MappedLocalTime::Single(ts) => Ok(ts),
         MappedLocalTime::None => Err(CriticalError::TimestampParse(seconds)),
-        _ => unreachable!(),
+        MappedLocalTime::Ambiguous(_, _) => unreachable!(),
     }
 }
