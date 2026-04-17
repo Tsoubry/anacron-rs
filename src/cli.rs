@@ -113,5 +113,3 @@ fn print_version() {
         "Anacron-rs is an Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
     )
 }
-
-// TODO: find a way to test this (difficult!)

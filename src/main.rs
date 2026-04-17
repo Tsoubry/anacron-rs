@@ -50,7 +50,7 @@ fn main() -> ProcessResult<()> {
         // - no locks or other weird things
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
     } else {
-        init_simplelog(); // TODO: "normal" logger
+        init_simplelog();
     };
 
     record_start_date();

@@ -11,8 +11,14 @@ use syslog::{Facility, Formatter5424, Logger, LoggerBackend};
 
 use crate::cli::PROGRAM_NAME;
 
-// TODO: levelfilter from env
-const LEVELFILTER: LevelFilter = LevelFilter::Debug;
+cfg_select! {
+    debug_assertions => {
+        const LEVELFILTER: LevelFilter = LevelFilter::Debug;
+    }
+    _ => {
+        const LEVELFILTER: LevelFilter = LevelFilter::Info;
+    }
+}
 
 struct SimpleLogger;
 
@@ -30,7 +36,6 @@ impl Log for SimpleLogger {
     fn flush(&self) {}
 }
 
-// TODO: why did I implement this?
 static LOGGER: SimpleLogger = SimpleLogger;
 
 pub struct Logger5424 {
@@ -65,7 +70,7 @@ impl Log for Logger5424 {
 }
 
 pub fn init_simplelog() {
-    if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LevelFilter::Info)) {
+    if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
     };
 }
