@@ -37,6 +37,7 @@ pub struct Logger5424 {
     logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
 }
 
+#[allow(clippy::unwrap_used)]
 impl Log for Logger5424 {
     fn enabled(&self, metadata: &Metadata) -> bool {
         metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
