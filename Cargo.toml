@@ -30,7 +30,7 @@ opt-level = "z"   # Optimize for size
 panic = "abort"   # Remove unwinding code for panics.
 strip = true      # Removes debug symbols (Cargo 1.64+)
 
-# TODO: deny everything
+# TODO: deny everything that is possible
 [lints.clippy]
 arithmetic_side_effects = "allow"
 bool_to_int_with_if = "deny"
@@ -42,7 +42,9 @@ cast_sign_loss = "deny"
 checked_conversions = "deny"
 collapsible_else_if = "deny"
 comparison_chain = "deny"
+elidable_lifetime_names = "deny"
 expect_used = "allow"
+explicit_iter_loop = "deny"
 flat_map_option = "deny"
 indexing_slicing = "deny"
 integer_division = "allow"
@@ -50,11 +52,14 @@ join_absolute_paths = "deny"
 match_same_arms = "deny"
 match_wildcard_for_single_variants = "deny"
 needless_for_each = "deny"
+needless_pass_by_value = "allow"            # Has false positives
 option_env_unwrap = "deny"
 panicking_unwrap = "deny"
 redundant_else = "deny"
+ref_option = "deny"
 semicolon_if_nothing_returned = "deny"
 serde_api_misuse = "deny"
+struct_excessive_bools = "allow"
 transmute_ptr_to_ref = "deny"
 transmute_undefined_repr = "deny"
 trivially_copy_pass_by_ref = "deny"
@@ -65,5 +70,3 @@ unnecessary_semicolon = "deny"
 unnecessary_wraps = "allow"
 unwrap_used = "deny"
 wildcard_imports = "deny"
-needless_pass_by_value = "allow"  # Has false positives
-ref_option = "deny"
