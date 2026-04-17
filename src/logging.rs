@@ -58,8 +58,7 @@ impl Log for Logger5424 {
                 Level::Error => logger.err((1, btree, msg)),
                 Level::Warn => logger.warning((1, btree, msg)),
                 Level::Info => logger.info((1, btree, msg)),
-                Level::Debug => logger.debug((1, btree, msg)),
-                Level::Trace => logger.debug((1, btree, msg)),
+                Level::Debug | Level::Trace => logger.debug((1, btree, msg)),
             };
         }
     }
@@ -72,7 +71,7 @@ impl Log for Logger5424 {
 pub fn init_simplelog() {
     if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
-    };
+    }
 }
 
 pub fn init_syslog() {
@@ -95,7 +94,7 @@ pub fn init_syslog() {
 
     if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
-    };
+    }
 }
 
 fn warn_no_logging(error: Box<dyn std::error::Error>) {

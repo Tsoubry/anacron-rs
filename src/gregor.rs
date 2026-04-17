@@ -61,7 +61,7 @@ pub fn days_last_month() -> i32 {
 
     match month {
         1 => DAYS_IN_MONTH[11],
-        3 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
+        3 => DAYS_IN_MONTH[1] + i32::from(leap(year)),
         _ => DAYS_IN_MONTH[(month - 2).cast_unsigned() as usize],
     }
 }
@@ -73,7 +73,7 @@ pub fn days_this_month() -> i32 {
     let month = now.month().cast_signed();
 
     match month {
-        2 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
+        2 => DAYS_IN_MONTH[1] + i32::from(leap(year)),
         _ => DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize],
     }
 }

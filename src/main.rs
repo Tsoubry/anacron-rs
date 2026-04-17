@@ -51,7 +51,7 @@ fn main() -> ProcessResult<()> {
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
     } else {
         init_simplelog();
-    };
+    }
 
     record_start_date();
 
@@ -91,7 +91,7 @@ fn main() -> ProcessResult<()> {
 
         if arguments.serialize {
             // TODO wait_jobs()
-        };
+        }
 
         launch_job(job, &mut running_jobs)?;
     }
