@@ -25,6 +25,7 @@ fn leap(year: i32) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
+#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
 pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     if !(1..=(i32::MAX / 366)).contains(&year) || !(1..=12).contains(&month) || day < 1 {
         return -1;
@@ -32,7 +33,7 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
 
     let isleap = leap(year);
     if month != 2 {
-        if day > DAYS_IN_MONTH[(month - 1) as usize] {
+        if day > DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize] {
             return -1;
         }
     } else if (isleap && day > 29) || (!isleap && day > 28) {
@@ -42,7 +43,7 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     let mut dn = (year - 1) * 365 + ((year - 1) / 4) - ((year - 1) / 100) + ((year - 1) / 400);
 
     for i in 0..(month - 1) {
-        dn += DAYS_IN_MONTH[i as usize];
+        dn += DAYS_IN_MONTH[i.cast_unsigned() as usize];
     }
 
     if month > 2 && isleap {
@@ -52,19 +53,20 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     dn + day
 }
 
+#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
 pub fn days_last_month() -> i32 {
     let now = Local::now();
     let year = now.year();
     let month = now.month().cast_signed();
 
-    // This seems to be completely wrong, it was AI generated I believe...
     match month {
         1 => DAYS_IN_MONTH[11],
         3 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
-        _ => DAYS_IN_MONTH[(month - 2) as usize],
+        _ => DAYS_IN_MONTH[(month - 2).cast_unsigned() as usize],
     }
 }
 
+#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
 pub fn days_this_month() -> i32 {
     let now = Local::now();
     let year = now.year();
@@ -72,7 +74,7 @@ pub fn days_this_month() -> i32 {
 
     match month {
         2 => DAYS_IN_MONTH[1] + if leap(year) { 1 } else { 0 },
-        _ => DAYS_IN_MONTH[(month - 1) as usize],
+        _ => DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize],
     }
 }
 
