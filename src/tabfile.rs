@@ -124,7 +124,7 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
         && let Some(end) = splitted.next().and_then(|s| s.parse().ok())
     {
         return Some((start, end));
-    };
+    }
 
     None
 }
@@ -144,7 +144,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
             "START_HOURS_RANGE" => {
                 if let Some(range) = parse_start_hours(value) {
                     (tab.start_hours, tab.start_hours_end) = (Some(range.0), Some(range.1));
-                };
+                }
             }
             "PREFERRED_HOUR" => {
                 if let Ok(parsed) = value.parse() {
@@ -156,7 +156,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
                 warn!("anacron: No mailing support in anacron-rs, not mailing output"); // TODO: might need to warn in a different place. 
             }
             _ => (),
-        };
+        }
 
         return true;
     }
@@ -224,7 +224,7 @@ pub fn parse_anacrontab(path: &str, job_args: &Option<Vec<&str>>) -> ProcessResu
             if parse_env_var(line, &mut tab) {
                 env_variables.push(line.to_string());
                 return None;
-            };
+            }
 
             Some(line)
         })

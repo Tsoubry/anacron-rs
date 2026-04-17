@@ -97,7 +97,7 @@ pub fn consider_job(
                     bypass = 7;
                 }
                 Period::Days(_) => unreachable!(),
-            };
+            }
 
             println!("Checking against {day_delta} with {period}");
             if day_delta < period && day_delta != bypass {
@@ -129,8 +129,8 @@ pub fn consider_job(
                 &job.identifier, start, end
             );
             return Ok(false);
-        };
-    };
+        }
+    }
 
     // no! try to grab the lock
     if lock_file(fd) {
@@ -305,7 +305,7 @@ fn tend_job(
         info!("Job `{}` terminated (exit status: {})", &job.identifier, status);
     } else {
         info!("Job `{}` terminated due to signal {}", &job.identifier, -status);
-    };
+    }
 
     job.pid = None;
 
@@ -352,7 +352,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
             }
             return Ok(());
         }
-    };
+    }
 
     Err(CriticalError::SetEnv)
 }
@@ -381,7 +381,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
             ForkResult::Parent { child: _ } => {
                 info!("Job `{}` started", &job.identifier);
             }
-        };
+        }
     }
 
     *running_jobs += 1;
