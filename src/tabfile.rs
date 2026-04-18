@@ -337,7 +337,7 @@ mod tests {
     fn test_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
-        let tab_result = parse_anacrontab("anacrontab2", job_args);
+        let tab_result = parse_anacrontab("tests/anacrontab2", job_args);
         assert!(tab_result.is_ok());
 
         if let Ok((tab2, env_vars)) = tab_result {
@@ -368,7 +368,7 @@ mod tests {
     fn test_wrong_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
-        let wrongtab = parse_anacrontab("wrongtab", job_args);
+        let wrongtab = parse_anacrontab("tests/wrongtab", job_args);
         assert!(wrongtab.is_ok());
 
         if let Ok((tab3, _)) = wrongtab {
