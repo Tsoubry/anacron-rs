@@ -90,7 +90,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    #[allow(clippy::unwrap_used)]
+    #[expect(clippy::unwrap_used, reason = "TODO")]
     pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
         self.jobs.retain(|job| {
             job.arg_num != -1
@@ -103,7 +103,7 @@ impl Anacrontab {
                         self.start_hours,
                         self.start_hours_end,
                     )
-                    .unwrap()) // TODO: fix this unwrap!
+                    .unwrap())
         });
 
         self.sort_jobs(cli_args.now);

@@ -1,5 +1,4 @@
-// TODO: remove clippy allows
-#![allow(unused)]
+#![expect(unused, reason = "still WIP")]
 
 mod cli;
 mod error;
@@ -33,8 +32,8 @@ fn main() -> ProcessResult<()> {
 
     let pid = process::id();
 
-    #[allow(clippy::cast_possible_truncation)]
-    let rng = SmallRng::seed_from_u64(u64::from(pid) + (now.as_nanos() as u64)); // safe to downcast
+    #[allow(clippy::cast_possible_truncation, reason = "safe to downcast")]
+    let rng = SmallRng::seed_from_u64(u64::from(pid) + (now.as_nanos() as u64));
 
     let arguments = CliArgs::parse(argv::iter())?;
 

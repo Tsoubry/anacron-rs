@@ -33,6 +33,7 @@ strip = true      # Removes debug symbols (Cargo 1.64+)
 
 # TODO: deny everything that is possible
 [lints.clippy]
+allow_attributes_without_reason = "deny"
 arithmetic_side_effects = "allow"
 bool_to_int_with_if = "deny"
 cast_lossless = "deny"

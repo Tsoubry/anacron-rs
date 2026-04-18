@@ -25,7 +25,7 @@ fn leap(year: i32) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
-#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
+#[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
 pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     if !(1..=(i32::MAX / 366)).contains(&year) || !(1..=12).contains(&month) || day < 1 {
         return -1;
@@ -53,7 +53,7 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     dn + day
 }
 
-#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
+#[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
 pub fn days_last_month() -> i32 {
     let now = Local::now();
     let year = now.year();
@@ -66,7 +66,7 @@ pub fn days_last_month() -> i32 {
     }
 }
 
-#[allow(clippy::indexing_slicing)] // Month is always bounded between 1 and 12
+#[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
 pub fn days_this_month() -> i32 {
     let now = Local::now();
     let year = now.year();
@@ -100,8 +100,11 @@ pub fn record_start_date() {
     let now: DateTime<Local> = Local::now();
 
     let now_seconds = now.timestamp();
-    #[allow(clippy::cast_possible_truncation)]
-    let now_days = (now_seconds / (24 * 60 * 60)) as i32; // safe downcast
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "safe to downcast, rounding down is supposed to happen"
+    )]
+    let now_days = (now_seconds / (24 * 60 * 60)) as i32;
 
     START_SECONDS
         .set(now_seconds)
