@@ -96,6 +96,10 @@ pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
     (now.year(), now.month(), now.day())
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
+)]
 pub fn record_start_date() {
     let now: DateTime<Local> = Local::now();
 
@@ -118,12 +122,20 @@ pub fn record_start_date() {
     debug!("Anacron started on {year:04}-{month:02}-{day:02}");
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
+)]
 pub fn get_current_seconds<'a>() -> &'a i64 {
     START_SECONDS
         .get()
         .expect("Can't get seconds, this should never happen!")
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
+)]
 pub fn get_current_days<'a>() -> &'a i32 {
     DAY_NOW.get().expect("Can't get days, this should never happen!")
 }

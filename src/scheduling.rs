@@ -179,6 +179,10 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "TODO: signal handling failure should ideally trigger a CriticalError"
+)]
 pub fn set_signal_handling() {
     let signals = [SIGALRM, SIGCHLD, SIGUSR1];
     for &sig in &signals {
