@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, fs::read_to_string, rc::Rc, sync::OnceLock};
+use std::{cmp::Ordering, fs::read_to_string, iter, rc::Rc, sync::OnceLock};
 
 use log::warn;
 use nix::unistd::Pid;
@@ -174,7 +174,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
         && let Some(command) = split_job.next()
         && let Ok(period) = Period::try_from(period_raw)
     {
-        let full_command = std::iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
+        let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
         if let Ok(delay) = delay_raw.parse() {
             let arg_num = job_args

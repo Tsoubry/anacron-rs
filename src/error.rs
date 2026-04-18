@@ -1,4 +1,4 @@
-use std::{ffi::OsString, io, rc::Rc};
+use std::{error, ffi::OsString, fmt, io, rc::Rc};
 
 use nix::errno::Errno;
 
@@ -24,8 +24,8 @@ pub enum CriticalError {
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
-impl std::fmt::Debug for CriticalError {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+impl fmt::Debug for CriticalError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             CriticalError::Fork => write!(f, "can't fork process!"),
             CriticalError::TabFile(path) => write!(f, "can't read from file: {path}!"),
@@ -62,13 +62,13 @@ impl std::fmt::Debug for CriticalError {
     }
 }
 
-impl std::fmt::Display for CriticalError {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+impl fmt::Display for CriticalError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{self:?}")
     }
 }
 
-impl std::error::Error for CriticalError {}
+impl error::Error for CriticalError {}
 
 impl From<io::Error> for CriticalError {
     fn from(value: io::Error) -> Self {

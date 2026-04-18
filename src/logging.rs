@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    error,
     io::Write as _,
     process,
     sync::{Arc, Mutex},
@@ -101,6 +102,6 @@ pub fn init_syslog() {
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
-fn warn_no_logging(error: Box<dyn std::error::Error>) {
+fn warn_no_logging(error: Box<dyn error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
 }
