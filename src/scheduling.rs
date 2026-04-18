@@ -11,7 +11,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use chrono::{DateTime, Local, MappedLocalTime, TimeZone, Timelike};
+use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
 use log::{debug, info};
 use nix::{
     errno::Errno,
@@ -387,7 +387,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
                 run_job(job)?;
                 return Ok(());
             }
-            ForkResult::Parent { child: _ } => {
+            ForkResult::Parent { .. } => {
                 info!("Job `{}` started", &job.identifier);
             }
         }

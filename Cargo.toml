@@ -38,6 +38,13 @@ panic = "abort"   # Remove unwinding code for panics.
 strip = true      # Removes debug symbols (Cargo 1.64+)
 
 [lints.clippy]
+# restriction = { level = "deny", priority = -1 }
+single_call_fn = "allow"
+question_mark_used = "allow"
+implicit_return = "allow"
+map_err_ignore = "allow"
+missing_docs_in_private_items = "allow"
+allow_attributes = "allow"
 allow_attributes_without_reason = "deny"
 arithmetic_side_effects = "allow"
 cargo = { level = "deny", priority = -1 }
@@ -53,3 +60,7 @@ transmute_ptr_to_ref = "deny"
 transmute_undefined_repr = "deny"
 uninit_vec = "deny"
 unwrap_used = "deny"
+unused_trait_names = "deny"
+single_char_lifetime_names = "deny"
+unseparated_literal_suffix = "deny"
+unneeded_field_pattern = "deny"

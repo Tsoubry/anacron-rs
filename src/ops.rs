@@ -1,8 +1,8 @@
 use std::{
     fs::{self, File, OpenOptions, Permissions, set_permissions},
-    io::{self, Read, Write},
+    io::{self, Read as _, Write as _},
     os::unix::{
-        fs::{OpenOptionsExt, PermissionsExt},
+        fs::{OpenOptionsExt as _, PermissionsExt as _},
         io::OwnedFd,
     },
     path::{Path, PathBuf},
@@ -79,7 +79,7 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
     let cloned_fd = fd.try_clone()?;
 
     let mut file = File::from(cloned_fd);
-    let mut buf = [0u8; 8];
+    let mut buf = [0_u8; 8];
 
     file.read_exact(&mut buf[..])?;
 

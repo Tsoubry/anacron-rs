@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    io::Write,
+    io::Write as _,
     process,
     sync::{Arc, Mutex},
 };

@@ -16,7 +16,7 @@ use std::{
 use log::{debug, info};
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
-use rand::{SeedableRng, rngs::SmallRng};
+use rand::{SeedableRng as _, rngs::SmallRng};
 
 use crate::{
     cli::CliArgs,
@@ -44,9 +44,6 @@ fn main() -> ProcessResult<()> {
     if !arguments.no_daemon && !arguments.testing_only {
         debug!("Moving process to the background.");
         init_syslog();
-        // SAFETY: should be ok due to:
-        // - single threaded up to this point
-        // - no locks or other weird things
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
     } else {
         init_simplelog();
