@@ -1,6 +1,12 @@
 [package]
+categories = ["command-line-utilities", "config", "date-and-time"]
+description = "Rust port of Cronie's Anacron"
 edition = "2024"
+keywords = ["anacron", "cron", "schedule", "time"]
+license = "GPL-2.0-only"
 name = "anacron-rs"
+readme = "README.md"
+repository = "https://github.com/Tsoubry/anacron-rs"
 rust-version = "1.95"
 version = "1.0.0"
 
@@ -34,6 +40,7 @@ strip = true      # Removes debug symbols (Cargo 1.64+)
 [lints.clippy]
 allow_attributes_without_reason = "deny"
 arithmetic_side_effects = "allow"
+cargo = { level = "deny", priority = -1 }
 expect_used = "deny"
 indexing_slicing = "deny"
 integer_division = "allow"
