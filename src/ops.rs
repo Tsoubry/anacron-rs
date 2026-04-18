@@ -21,7 +21,7 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
 }
 
 pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<OwnedFd> {
-    let path = build_path(spooldir, &ident.clone());
+    let path = build_path(spooldir, &Rc::clone(&ident));
 
     let file = OpenOptions::new()
         .read(true)
@@ -68,7 +68,7 @@ pub fn update_timestamp_file(
 
     // Truncate the file to overwrite existing contents
     file.set_len(0)
-        .map_err(|_| CriticalError::TsFileUpdate(job_ident.clone()))?;
+        .map_err(|_| CriticalError::TsFileUpdate(Rc::clone(&job_ident)))?;
 
     writeln!(file, "{year:04}{month:02}{day_of_month:02}").map_err(|_| CriticalError::TsFileUpdate(job_ident))?;
 

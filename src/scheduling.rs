@@ -1,4 +1,5 @@
 use std::{
+    env,
     ffi::CString,
     os::raw::c_char,
     ptr,
@@ -45,7 +46,7 @@ pub fn consider_job(
     start_hours: Option<u32>,
     start_hours_end: Option<u32>,
 ) -> ProcessResult<bool> {
-    let fd = open_timestamp_file(cli_args.spooldir, job.identifier.clone())?;
+    let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
     // Is it too early?
     if let Ok(buf) = read_timestamp_file(&fd)
@@ -150,8 +151,8 @@ pub fn consider_job(
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
 pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     // no locking needed
-    let fd = open_timestamp_file(spooldir, ident.clone())?;
-    update_timestamp_file(fd, ident.clone(), year, month, day_of_month)?;
+    let fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+    update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
     info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}");
     Ok(())
 }
@@ -305,8 +306,8 @@ fn tend_job(
     month: u32,
     day_of_month: u32,
 ) -> ProcessResult<()> {
-    let fd = open_timestamp_file(spooldir, job.identifier.clone())?;
-    update_timestamp_file(fd, job.identifier.clone(), year, month, day_of_month)?;
+    let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
+    update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
     // TODO: cleanup, maybe start owning job
 
@@ -357,7 +358,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
             // SAFETY: This is safe to call in a single threaded function, which this is.
             // Everything runs sequentially and env vars are read only at a later stage in run_job
             unsafe {
-                std::env::set_var(key, value);
+                env::set_var(key, value);
             }
             return Ok(());
         }
