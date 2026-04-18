@@ -7,6 +7,10 @@ use crate::error::{CriticalError, ProcessResult};
 
 pub const PROGRAM_NAME: &str = "anacron";
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "False positive, doesn't apply for the args struct"
+)]
 #[derive(Debug)]
 pub struct CliArgs<'a> {
     pub serialize: bool,

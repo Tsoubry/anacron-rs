@@ -100,6 +100,7 @@ pub fn init_syslog() {
     }
 }
 
+#[allow(clippy::needless_pass_by_value, reason = "False positive")]
 fn warn_no_logging(error: Box<dyn std::error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
 }

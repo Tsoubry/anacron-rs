@@ -147,6 +147,7 @@ pub fn consider_job(
     }
 }
 
+#[allow(clippy::needless_pass_by_value, reason = "False positive")]
 pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     // no locking needed
     let fd = open_timestamp_file(spooldir, ident.clone())?;
@@ -220,6 +221,7 @@ pub fn wait_jobs(
     Ok(())
 }
 
+#[expect(clippy::unnecessary_wraps, reason = "Can this function error?")]
 pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
     #[expect(clippy::while_immutable_condition, reason = "TODO")]
     while *running_jobs > 0 {
