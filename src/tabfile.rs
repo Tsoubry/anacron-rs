@@ -91,6 +91,7 @@ pub struct Anacrontab {
 
 impl Anacrontab {
     #[expect(clippy::unwrap_used, reason = "TODO")]
+    #[expect(clippy::unnecessary_wraps, reason = "Can this function error?")]
     pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
         self.jobs.retain(|job| {
             job.arg_num != -1
