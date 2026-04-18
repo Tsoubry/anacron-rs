@@ -217,8 +217,7 @@ pub fn wait_jobs(
 }
 
 pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
-    // TODO: remove this clippy allow
-    #[allow(clippy::while_immutable_condition)]
+    #[expect(clippy::while_immutable_condition, reason = "TODO")]
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
@@ -413,7 +412,10 @@ fn run_job(job: Job) -> ProcessResult<()> {
     Ok(())
 }
 
-#[allow(clippy::unwrap_used)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "shell and arg1 are hardcoded cstring values and that can't fail"
+)]
 fn run_command(command: String) -> ProcessResult<()> {
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();

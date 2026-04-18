@@ -42,7 +42,10 @@ pub struct Logger5424 {
     logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
 }
 
-#[allow(clippy::unwrap_used)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "Deadlocks are not expected and we need unwrap on the lock since it's very difficult to error handle at this point"
+)]
 impl Log for Logger5424 {
     fn enabled(&self, metadata: &Metadata) -> bool {
         metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
