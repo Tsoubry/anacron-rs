@@ -2,7 +2,7 @@
 set -e
 
 # ANACRON=$(which anacron)
-ANACRON=./target/release/anacron
+ANACRON=../target/release/anacron
 
 # Test only tabfile
 $ANACRON -t anacrontab -T
