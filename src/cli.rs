@@ -12,18 +12,18 @@ pub const PROGRAM_NAME: &str = "anacron";
     reason = "False positive, doesn't apply for the args struct"
 )]
 #[derive(Debug)]
-pub struct CliArgs<'a> {
+pub struct CliArgs<'cli> {
     pub serialize: bool,
     pub force: bool,
     pub now: bool,
     pub no_daemon: bool,
     pub quiet: bool,
     pub update_only: bool,
-    pub anacrontab: &'a str,
+    pub anacrontab: &'cli str,
     pub testing_only: bool,
-    pub spooldir: &'a str,
+    pub spooldir: &'cli str,
     pub quick_exit: bool,
-    pub jobs: Option<Vec<&'a str>>,
+    pub jobs: Option<Vec<&'cli str>>,
 }
 
 impl Default for CliArgs<'_> {

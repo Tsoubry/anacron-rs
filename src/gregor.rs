@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use chrono::{DateTime, Datelike, Local};
+use chrono::{DateTime, Datelike as _, Local};
 use log::debug;
 
 static START_SECONDS: OnceLock<i64> = OnceLock::new();
@@ -126,7 +126,7 @@ pub fn record_start_date() {
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
 )]
-pub fn get_current_seconds<'a>() -> &'a i64 {
+pub fn get_current_seconds<'secs>() -> &'secs i64 {
     START_SECONDS
         .get()
         .expect("Can't get seconds, this should never happen!")
@@ -136,7 +136,7 @@ pub fn get_current_seconds<'a>() -> &'a i64 {
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
 )]
-pub fn get_current_days<'a>() -> &'a i32 {
+pub fn get_current_days<'days>() -> &'days i32 {
     DAY_NOW.get().expect("Can't get days, this should never happen!")
 }
 
