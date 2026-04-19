@@ -21,6 +21,8 @@ cfg_select! {
     }
 }
 
+static LOGGER: SimpleLogger = SimpleLogger;
+
 struct SimpleLogger;
 
 impl Log for SimpleLogger {
@@ -28,16 +30,14 @@ impl Log for SimpleLogger {
         metadata.level() <= LEVELFILTER
     }
 
+    fn flush(&self) {}
+
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
             println!("{}", record.args());
         }
     }
-
-    fn flush(&self) {}
 }
-
-static LOGGER: SimpleLogger = SimpleLogger;
 
 pub struct Logger5424 {
     logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
@@ -50,6 +50,10 @@ pub struct Logger5424 {
 impl Log for Logger5424 {
     fn enabled(&self, metadata: &Metadata) -> bool {
         metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
+    }
+
+    fn flush(&self) {
+        let _ = self.logger.lock().unwrap().backend.flush();
     }
 
     fn log(&self, record: &Record) {
@@ -65,10 +69,6 @@ impl Log for Logger5424 {
                 Level::Debug | Level::Trace => logger.debug((1, btree, msg)),
             };
         }
-    }
-
-    fn flush(&self) {
-        let _ = self.logger.lock().unwrap().backend.flush();
     }
 }
 

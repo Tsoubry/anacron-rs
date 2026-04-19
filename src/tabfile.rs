@@ -9,12 +9,14 @@ use crate::{
     scheduling::consider_job,
 };
 
+static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
+
 #[derive(Debug, PartialEq)]
 pub enum Period {
-    Days(u32),
     Daily,
-    Weekly,
+    Days(u32),
     Monthly,
+    Weekly,
     Yearly,
 }
 
@@ -36,57 +38,25 @@ impl TryFrom<&str> for Period {
 
 type EnvVars = Vec<String>;
 
-static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
-
-pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
-    ENVIRONMENT_VARIABLES
-        .get()
-        .and_then(|all_env_vars| all_env_vars.get(..stop_at))
-        .ok_or(CriticalError::EnvVarGetSet)
-}
-
-pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
-    ENVIRONMENT_VARIABLES
-        .set(env_vars)
-        .or(ProcessResult::Err(CriticalError::EnvVarGetSet))?;
-    Ok(())
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Job {
-    pub period: Period,
-    pub delay: u32,
-    pub identifier: Rc<String>,
-    pub command: String,
-    pub pid: Option<Pid>,
     pub arg_num: isize,
-    pub tab_line: usize,
+    pub command: String,
+    pub delay: u32,
     pub env_variables_stop_at: usize,
-}
-
-// Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
-// Follow the same methodology as the original anacron
-fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
-    let mut ord = job1.arg_num.cmp(&job2.arg_num);
-    if ord != Ordering::Equal && now {
-        return ord;
-    }
-
-    ord = job1.delay.cmp(&job2.delay);
-    if ord != Ordering::Equal {
-        return ord;
-    }
-
-    job1.tab_line.cmp(&job2.tab_line)
+    pub identifier: Rc<String>,
+    pub period: Period,
+    pub pid: Option<Pid>,
+    pub tab_line: usize,
 }
 
 #[derive(Debug)]
 pub struct Anacrontab {
+    pub jobs: Vec<Job>,
+    pub preferred_hour: Option<u32>,
     pub random_delay: Option<u32>,
     pub start_hours: Option<u32>,
     pub start_hours_end: Option<u32>,
-    pub preferred_hour: Option<u32>,
-    pub jobs: Vec<Job>,
 }
 
 impl Anacrontab {
@@ -234,6 +204,36 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         });
 
     Ok((tab, env_variables))
+}
+
+// Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
+// Follow the same methodology as the original anacron
+fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
+    let mut ord = job1.arg_num.cmp(&job2.arg_num);
+    if ord != Ordering::Equal && now {
+        return ord;
+    }
+
+    ord = job1.delay.cmp(&job2.delay);
+    if ord != Ordering::Equal {
+        return ord;
+    }
+
+    job1.tab_line.cmp(&job2.tab_line)
+}
+
+pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
+    ENVIRONMENT_VARIABLES
+        .get()
+        .and_then(|all_env_vars| all_env_vars.get(..stop_at))
+        .ok_or(CriticalError::EnvVarGetSet)
+}
+
+pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
+    ENVIRONMENT_VARIABLES
+        .set(env_vars)
+        .or(ProcessResult::Err(CriticalError::EnvVarGetSet))?;
+    Ok(())
 }
 
 #[cfg(test)]
