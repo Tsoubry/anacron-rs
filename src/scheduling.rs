@@ -372,7 +372,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
     Err(CriticalError::SetEnv)
 }
 
-/// Setup the environment for the job according to /etc/anacrontab
+/// Setup the environment for the job according to /etc/anacrontab.
 fn setup_env(job: &Job) -> ProcessResult<()> {
     for env in get_environment_variables(job.env_variables_stop_at)? {
         x_put_env(env.as_str())?;
