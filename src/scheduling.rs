@@ -17,7 +17,7 @@ use log::{debug, info};
 use nix::{
     errno::Errno,
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
-    unistd::{self, ForkResult, Pid, chdir, execv, fork},
+    unistd::{self, ForkResult, Pid, chdir, fork},
 };
 use signal_hook::{
     consts::signal::{SIGALRM, SIGCHLD, SIGUSR1},
@@ -300,8 +300,8 @@ fn xwait(pid: Pid) -> Option<i32> {
     // Check if the child process has finished, returning its exit status if it has
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
         Ok(WaitStatus::Exited(_, status)) => Some(status),
-        Ok(WaitStatus::Signaled(_, signal, _)) => todo!(), // Some(-signal as i32),
-        Ok(_) => None,                                     // Still running
+        Ok(WaitStatus::Signaled(_, _signal, _)) => todo!(), // Some(-signal as i32),
+        Ok(_) => None,                                      // Still running
         Err(err) => {
             eprintln!("waitpid() error: {err}");
             None
@@ -393,7 +393,7 @@ fn setup_env(job: &Job) -> ProcessResult<()> {
 }
 
 pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
-    let hostname = unistd::gethostname().unwrap_or("unknown machine".into());
+    let _hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
     setup_env(&job)?;
 
@@ -483,9 +483,32 @@ fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
 mod tests {
     use super::*;
 
-    // TODO: this test blocks running other tests
-    // #[test]
-    // fn test_run_command() {
-    //     assert!(run_command(String::from("/bin/true")).is_ok());
-    // }
+    // TODO: these tests are still broken
+
+    #[test]
+    fn test_run_command() {
+        // SAFETY: a fork is required for this test, otherwise it breaks the whole testing suite
+        unsafe {
+            match fork().unwrap() {
+                ForkResult::Child => {
+                    assert!(run_command(String::from("/bin/true")).is_ok());
+                }
+                ForkResult::Parent { .. } => (),
+            }
+        }
+    }
+
+    #[test]
+    fn test_run_command_fail() {
+        // SAFETY: a fork is required for this test, otherwise it breaks the whole testing suite
+        unsafe {
+            match fork().unwrap() {
+                ForkResult::Child => {
+                    run_command(String::from("/bin/false")).unwrap();
+                    assert_ne!(Errno::last(), Errno::UnknownErrno);
+                }
+                ForkResult::Parent { .. } => (),
+            }
+        }
+    }
 }

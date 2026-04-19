@@ -145,7 +145,6 @@ pub fn get_current_days<'days>() -> &'days i32 {
 #[cfg(test)]
 mod tests {
     use std::{
-        ops::Deref,
         time::{SystemTime, UNIX_EPOCH},
     };
 
