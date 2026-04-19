@@ -53,6 +53,10 @@ impl CliArgs<'_> {
         let mut opts = Options::new(input_args);
 
         while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParse)? {
+            #[allow(
+                clippy::wildcard_enum_match_arm,
+                reason = "Other options should always return an error on purpose"
+            )]
             match opt {
                 Opt::Short('h') => {
                     print_usage();
