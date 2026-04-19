@@ -87,8 +87,8 @@ pub fn init_syslog() {
     };
 
     let logger = match syslog::unix(formatter) {
-        Err(e) => {
-            warn_no_logging(Box::new(e));
+        Err(error) => {
+            warn_no_logging(Box::new(error));
             return;
         }
         Ok(syslogger) => Logger5424 {

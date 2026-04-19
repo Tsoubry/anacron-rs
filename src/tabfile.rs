@@ -25,13 +25,13 @@ pub struct PeriodParseError;
 impl TryFrom<&str> for Period {
     type Error = PeriodParseError;
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
-        match s {
+    fn try_from(str: &str) -> Result<Self, Self::Error> {
+        match str {
             "@daily" => Ok(Period::Daily),
             "@weekly" => Ok(Period::Weekly),
             "@monthly" => Ok(Period::Monthly),
             "@yearly" => Ok(Period::Yearly),
-            _ => s.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
+            _ => str.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
         }
     }
 }
@@ -91,8 +91,8 @@ impl Anacrontab {
 fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
     let mut splitted = line.split('-');
 
-    if let Some(start) = splitted.next().and_then(|s| s.parse().ok())
-        && let Some(end) = splitted.next().and_then(|s| s.parse().ok())
+    if let Some(start) = splitted.next().and_then(|str| str.parse().ok())
+        && let Some(end) = splitted.next().and_then(|str| str.parse().ok())
     {
         return Some((start, end));
     }

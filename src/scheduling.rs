@@ -381,6 +381,8 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
 
     setup_env(&job)?;
 
+    // SAFETY: forking in order to start the job in another process.
+    // This is fine since no weird other things are happening and this is single-threaded.
     unsafe {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
@@ -430,7 +432,11 @@ fn run_command(command: String) -> ProcessResult<()> {
     let null: *mut c_char = ptr::null_mut();
 
     if let Ok(c_str_command) = CString::new(command.as_str()) {
-        // There is no execl in the nix crate. But I want the EXACT same command as Anacron.
+        // There is no execl in the nix crate.
+
+        // SAFETY: use the EXACT same functionality as the original anacron to run a command.
+        // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
+        // but nothing critically bad can happen since every job is isolated in its own process.
         unsafe {
             libc::execl(
                 shell.as_ptr(),
@@ -438,11 +444,8 @@ fn run_command(command: String) -> ProcessResult<()> {
                 arg1.as_ptr(),
                 c_str_command.as_ptr(),
                 null,
-            )
-        };
-
-        // The behavior of exec functions is really weird,
-        // see <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
+            );
+        }
 
         // The code never actually reaches beyond this point in case of success.
         // FIXME: I don't think it even gets here in case of an error.
