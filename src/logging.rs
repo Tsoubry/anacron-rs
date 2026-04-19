@@ -62,12 +62,13 @@ impl Log for Logger5424 {
             let msg = format!("{}", record.args());
             let btree: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
             let mut logger = self.logger.lock().unwrap();
-            let _ = match record.level() {
+            match record.level() {
                 Level::Error => logger.err((1, btree, msg)),
                 Level::Warn => logger.warning((1, btree, msg)),
                 Level::Info => logger.info((1, btree, msg)),
                 Level::Debug | Level::Trace => logger.debug((1, btree, msg)),
-            };
+            }
+            .unwrap();
         }
     }
 }
