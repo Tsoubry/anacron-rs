@@ -42,7 +42,9 @@ fn main() -> ProcessResult<()> {
     }
 
     if !arguments.no_daemon && !arguments.testing_only {
-        debug!("Moving process to the background.");
+        if cfg!(debug_assertions) {
+            debug!("Moving process to the background.");
+        }
         init_syslog();
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
     } else {
