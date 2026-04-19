@@ -20,7 +20,7 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
 
-pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<OwnedFd> {
+pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<OwnedFd> {
     let path = build_path(spooldir, &Rc::clone(&ident));
 
     let file = OpenOptions::new()
@@ -59,7 +59,7 @@ pub fn lock_file(fd: OwnedFd) -> bool {
 
 pub fn update_timestamp_file(
     fd: OwnedFd,
-    job_ident: Rc<String>,
+    job_ident: Rc<str>,
     year: i32,
     month: u32,
     day_of_month: u32,

@@ -44,7 +44,7 @@ pub struct Job {
     pub command: String,
     pub delay: u32,
     pub env_variables_stop_at: usize,
-    pub identifier: Rc<String>,
+    pub identifier: Rc<str>,
     pub period: Period,
     pub pid: Option<Pid>,
     pub tab_line: usize,
@@ -156,7 +156,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
             return Some(Job {
                 period,
                 delay,
-                identifier: Rc::new(id_raw.to_string()),
+                identifier: Rc::from(id_raw),
                 command: full_command,
                 pid: None,
                 arg_num,
@@ -250,7 +250,7 @@ mod tests {
                 Some(Job {
                     period: Period::Days(7),
                     delay: 10,
-                    identifier: Rc::new(String::from("cron.weekly")),
+                    identifier: Rc::from("cron.weekly"),
                     command: String::from("run-parts --report /etc/cron.weekly"),
                     pid: None,
                     arg_num: -1,
@@ -263,7 +263,7 @@ mod tests {
                 Some(Job {
                     period: Period::Monthly,
                     delay: 15,
-                    identifier: Rc::new(String::from("cron.monthly")),
+                    identifier: Rc::from("cron.monthly"),
                     command: String::from("run-parts --report /etc/cron.monthly"),
                     pid: None,
                     arg_num: -1,
@@ -289,7 +289,7 @@ mod tests {
                 Some(Job {
                     period: Period::Days(7),
                     delay: 10,
-                    identifier: Rc::new(String::from("cron.weekly")),
+                    identifier: Rc::from("cron.weekly"),
                     command: String::from("run-parts --report /etc/cron.weekly"),
                     pid: None,
                     arg_num: -1,
@@ -302,7 +302,7 @@ mod tests {
                 Some(Job {
                     period: Period::Monthly,
                     delay: 15,
-                    identifier: Rc::new(String::from("cron.monthly")),
+                    identifier: Rc::from("cron.monthly"),
                     command: String::from("run-parts --report /etc/cron.monthly"),
                     pid: None,
                     arg_num: -1,
@@ -316,7 +316,7 @@ mod tests {
                 Some(Job {
                     period: Period::Daily,
                     delay: 15,
-                    identifier: Rc::new(String::from("custom")),
+                    identifier: Rc::from("custom"),
                     command: String::from("run-parts --report /etc/cron.monthly"),
                     pid: None,
                     arg_num: 1,

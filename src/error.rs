@@ -18,9 +18,9 @@ pub enum CriticalError {
     TsDir(io::Error),
     TsFileChown(OsString),
     TsFileCloseOnExec(OsString, Errno),
-    TsFileOpen(Rc<String>),
+    TsFileOpen(Rc<str>),
     TsFilePermissions(OsString, io::Error),
-    TsFileUpdate(Rc<String>),
+    TsFileUpdate(Rc<str>),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason

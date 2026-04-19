@@ -143,13 +143,13 @@ pub fn consider_job(
     if lock_file(fd) {
         Ok(true)
     } else {
-        info!("Job `{}' locked by another anacron - skipping", job.identifier.as_str());
+        info!("Job `{}' locked by another anacron - skipping", job.identifier);
         Ok(false)
     }
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
-pub fn fake_job(spooldir: &str, ident: Rc<String>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
+pub fn fake_job(spooldir: &str, ident: Rc<str>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     // no locking needed
     let fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
