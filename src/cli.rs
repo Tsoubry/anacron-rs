@@ -13,33 +13,33 @@ pub const PROGRAM_NAME: &str = "anacron";
 )]
 #[derive(Debug)]
 pub struct CliArgs<'cli> {
-    pub serialize: bool,
-    pub force: bool,
-    pub now: bool,
-    pub no_daemon: bool,
-    pub quiet: bool,
-    pub update_only: bool,
     pub anacrontab: &'cli str,
-    pub testing_only: bool,
-    pub spooldir: &'cli str,
-    pub quick_exit: bool,
+    pub force: bool,
     pub jobs: Option<Vec<&'cli str>>,
+    pub no_daemon: bool,
+    pub now: bool,
+    pub quick_exit: bool,
+    pub quiet: bool,
+    pub serialize: bool,
+    pub spooldir: &'cli str,
+    pub testing_only: bool,
+    pub update_only: bool,
 }
 
 impl Default for CliArgs<'_> {
     fn default() -> Self {
         Self {
-            serialize: false,
-            force: false,
-            now: false,
-            no_daemon: false,
-            quiet: false,
-            update_only: false,
             anacrontab: "/etc/anacrontab",
-            testing_only: false,
-            spooldir: "/var/spool/anacron",
-            quick_exit: false,
+            force: false,
             jobs: None,
+            no_daemon: false,
+            now: false,
+            quick_exit: false,
+            quiet: false,
+            serialize: false,
+            spooldir: "/var/spool/anacron",
+            testing_only: false,
+            update_only: false,
         }
     }
 }

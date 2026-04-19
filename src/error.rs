@@ -5,59 +5,59 @@ use nix::errno::Errno;
 pub type ProcessResult<T> = Result<T, CriticalError>;
 
 pub enum CriticalError {
-    Fork,
-    TabFile(String),
-    ArgParse,
     Arg(String),
+    ArgParse,
+    Command(String),
+    EnvVarGetSet,
+    Fork,
     NavigateRoot,
     ProgramRun(String, Errno),
-    Command(String),
+    SetEnv,
+    TabFile(String),
+    TimestampParse(i64),
     TsDir(io::Error),
-    TsFileOpen(Rc<String>),
-    TsFileCloseOnExec(OsString, Errno),
     TsFileChown(OsString),
+    TsFileCloseOnExec(OsString, Errno),
+    TsFileOpen(Rc<String>),
     TsFilePermissions(OsString, io::Error),
     TsFileUpdate(Rc<String>),
-    EnvVarGetSet,
-    SetEnv,
-    TimestampParse(i64),
 }
 
 // Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
 impl fmt::Debug for CriticalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            CriticalError::Fork => write!(f, "can't fork process!"),
-            CriticalError::TabFile(path) => write!(f, "can't read from file: {path}!"),
-            CriticalError::ArgParse => write!(f, "argument parsing error"),
             CriticalError::Arg(opt) => {
                 write!(
                     f,
                     "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
                 )
             }
-            CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRun(cmd, errno) => {
-                write!(f, "execl() error: '{errno}' when trying to run command: {cmd}")
-            }
+            CriticalError::ArgParse => write!(f, "argument parsing error"),
             CriticalError::Command(cmd) => write!(f, "invalid command: {cmd}"),
-            CriticalError::TsDir(e) => write!(f, "Can't create spooldir(s): {e}"),
-            CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
-            CriticalError::TsFileCloseOnExec(path, errno) => {
-                write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
-            }
-            CriticalError::TsFileChown(path) => write!(f, "Can't chown timestamp file {path:?}"),
-            CriticalError::TsFilePermissions(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
-            CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
             CriticalError::EnvVarGetSet => write!(
                 f,
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
+            CriticalError::Fork => write!(f, "can't fork process!"),
+            CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
+            CriticalError::ProgramRun(cmd, errno) => {
+                write!(f, "execl() error: '{errno}' when trying to run command: {cmd}")
+            }
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
+            CriticalError::TabFile(path) => write!(f, "can't read from file: {path}!"),
             CriticalError::TimestampParse(time) => write!(
                 f,
                 "Something's wrong with either the system clock or the job delay. Jobtime of {time} is out of range for parsing into a timestamp."
             ),
+            CriticalError::TsDir(e) => write!(f, "Can't create spooldir(s): {e}"),
+            CriticalError::TsFileChown(path) => write!(f, "Can't chown timestamp file {path:?}"),
+            CriticalError::TsFileCloseOnExec(path, errno) => {
+                write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
+            }
+            CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
+            CriticalError::TsFilePermissions(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
+            CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
         }
     }
 }
