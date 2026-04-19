@@ -53,7 +53,7 @@ impl Log for Logger5424 {
     }
 
     fn flush(&self) {
-        let _ = self.logger.lock().unwrap().backend.flush();
+        self.logger.lock().unwrap().backend.flush().unwrap();
     }
 
     fn log(&self, record: &Record) {

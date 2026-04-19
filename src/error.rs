@@ -63,6 +63,7 @@ impl fmt::Debug for CriticalError {
 }
 
 impl fmt::Display for CriticalError {
+    #[expect(clippy::use_debug, reason = "no other way to print some errors right now")]
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{self:?}")
     }

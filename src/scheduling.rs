@@ -284,6 +284,7 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
     job_time - start_sec
 }
 
+#[expect(clippy::todo, reason = "Figure this out")]
 fn xwait(pid: Pid) -> Option<i32> {
     // Check if the child process has finished, returning its exit status if it has
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
@@ -347,8 +348,12 @@ fn tend_children(
 fn x_put_env(env_string: &str) -> ProcessResult<()> {
     // must succeed, otherwise it's not a valid env variable string
     if let Some(index) = env_string.find('=') {
-        let (key, value) = env_string.split_at(index);
-        let value = &value[1..];
+        let (key, unstripped_value) = env_string.split_at(index);
+        #[allow(
+            clippy::string_slice,
+            reason = "wrong utf-8 char slicing on index doesn't happen on '=' char"
+        )]
+        let value = &unstripped_value[1..];
 
         // Set the environmental variable
         // Can be done with execve in run_job instead, but then the place where it can fail is not here.
