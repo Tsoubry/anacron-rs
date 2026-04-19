@@ -71,7 +71,7 @@ pub fn consider_job(
 
         let period_days = match job.period {
             Period::Days(days) => days,
-            _ => 0,
+            Period::Daily | Period::Monthly | Period::Weekly | Period::Yearly => 0,
         };
 
         // if day_delta is negative, we assume there was a clock skew and re-run any affected jobs
