@@ -193,7 +193,7 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
 pub fn set_signal_handling() {
     let signals = [SIGALRM, SIGCHLD, SIGUSR1];
     for &sig in &signals {
-        flag::register(sig, Arc::new(AtomicBool::new(false))).expect("Failed to set signal handler");
+        let _sigid = flag::register(sig, Arc::new(AtomicBool::new(false))).expect("Failed to set signal handler");
     }
 }
 
@@ -454,7 +454,7 @@ fn run_command(command: String) -> ProcessResult<()> {
         // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
         // but nothing critically bad can happen since every job is isolated in its own process.
         unsafe {
-            libc::execl(
+            let _return_code = libc::execl(
                 shell.as_ptr(),
                 shell.as_ptr(),
                 arg1.as_ptr(),
