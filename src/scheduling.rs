@@ -120,10 +120,13 @@ pub fn consider_job(
             && !cli_args.now
             && ts.hour() != pref_hour
         {
-            debug!(
-                "The job's {} preferred hour {} was missed, skipping the job.",
-                &job.identifier, pref_hour
-            );
+            if cfg!(debug_assertions) {
+                debug!(
+                    "The job's {} preferred hour {} was missed, skipping the job.",
+                    &job.identifier, pref_hour
+                );
+            }
+
             return Ok(false);
         }
 
@@ -131,10 +134,12 @@ pub fn consider_job(
             && !cli_args.now
             && (ts.hour() < start || ts.hour() >= end)
         {
-            debug!(
-                "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
-                &job.identifier, start, end
-            );
+            if cfg!(debug_assertions) {
+                debug!(
+                    "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
+                    &job.identifier, start, end
+                );
+            }
             return Ok(false);
         }
     }
@@ -230,7 +235,7 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             // tend_children(); TODO
         }
-        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
+        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) && cfg!(debug_assertions) {
             debug!("Received SIGUSR1");
         }
     }
@@ -239,9 +244,15 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
 }
 
 fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<()> {
-    debug!("Received SIGUSR1");
+    if cfg!(debug_assertions) {
+        debug!("Received SIGUSR1");
+    }
+
     wait_children(running_jobs)?;
-    debug!("Exited");
+    if cfg!(debug_assertions) {
+        debug!("Exited");
+    }
+
     Ok(())
 }
 
