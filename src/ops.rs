@@ -35,8 +35,8 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<O
     let fd = OwnedFd::from(file);
 
     // Set close-on-exec flag
-    if let Err(e) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
-        return Err(CriticalError::TsFileCloseOnExec(path.into_os_string(), e));
+    if let Err(error) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
+        return Err(CriticalError::TsFileCloseOnExec(path.into_os_string(), error));
     }
 
     // Change ownership to current user and group
@@ -45,8 +45,8 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<String>) -> ProcessResult<O
     }
 
     // Set file permissions to 0600
-    if let Err(e) = set_permissions(&path, Permissions::from_mode(0o600)) {
-        return Err(CriticalError::TsFilePermissions(path.into_os_string(), e));
+    if let Err(error) = set_permissions(&path, Permissions::from_mode(0o600)) {
+        return Err(CriticalError::TsFilePermissions(path.into_os_string(), error));
     }
 
     Ok(fd)

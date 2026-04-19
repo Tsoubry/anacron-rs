@@ -50,13 +50,13 @@ impl fmt::Debug for CriticalError {
                 f,
                 "Something's wrong with either the system clock or the job delay. Jobtime of {time} is out of range for parsing into a timestamp."
             ),
-            CriticalError::TsDir(e) => write!(f, "Can't create spooldir(s): {e}"),
+            CriticalError::TsDir(err) => write!(f, "Can't create spooldir(s): {err}"),
             CriticalError::TsFileChown(path) => write!(f, "Can't chown timestamp file {path:?}"),
             CriticalError::TsFileCloseOnExec(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
             }
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
-            CriticalError::TsFilePermissions(path, e) => write!(f, "Can't chmod timestamp file {path:?}: {e}"),
+            CriticalError::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path:?}: {err}"),
             CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
         }
     }
