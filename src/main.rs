@@ -1,4 +1,4 @@
-#![expect(unused, reason = "still WIP")]
+#![expect(dead_code, reason = "still WIP")]
 
 mod cli;
 mod error;
@@ -33,7 +33,7 @@ fn main() -> ProcessResult<()> {
     let pid = process::id();
 
     #[allow(clippy::cast_possible_truncation, reason = "safe to downcast")]
-    let rng = SmallRng::seed_from_u64(u64::from(pid) + (now.as_nanos() as u64));
+    let _rng = SmallRng::seed_from_u64(u64::from(pid) + (now.as_nanos() as u64));
 
     let arguments = CliArgs::parse(argv::iter())?;
 
