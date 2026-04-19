@@ -37,6 +37,14 @@ opt-level = "z"   # Optimize for size
 panic = "abort"   # Remove unwinding code for panics.
 strip = true      # Removes debug symbols (Cargo 1.64+)
 
+[lints.rust]
+arithmetic_overflow = "deny"
+dead_code = "deny"
+unnecessary_transmutes = "deny"
+unused_crate_dependencies = "deny"
+unused_imports = "deny"
+unused_results = "deny"
+
 [lints.clippy]
 absolute_paths = "deny"
 allow_attributes_without_reason = "deny"

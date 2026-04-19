@@ -1,4 +1,5 @@
 edition = "2024"
+style_edition = "2024"
 
 # All the fun formatting options are still unstable
 # To use them, install the nightly toolchain and run: cargo +nightly fmt
