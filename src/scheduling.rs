@@ -185,15 +185,13 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
     }
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "TODO: signal handling failure should ideally trigger a CriticalError"
-)]
-pub fn set_signal_handling() {
+pub fn set_signal_handling() -> ProcessResult<()> {
     let signals = [SIGALRM, SIGCHLD, SIGUSR1];
     for &sig in &signals {
-        let _sigid = flag::register(sig, Arc::new(AtomicBool::new(false))).expect("Failed to set signal handler");
+        let _sigid = flag::register(sig, Arc::new(AtomicBool::new(false))).map_err(|_| CriticalError::SetSigHandler)?;
     }
+
+    Ok(())
 }
 
 fn wait_signal() {
