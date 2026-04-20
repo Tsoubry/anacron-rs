@@ -15,7 +15,6 @@ use std::{
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
 use log::{debug, info};
 use nix::{
-    errno::Errno,
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{self, ForkResult, Pid, chdir, fork},
 };
@@ -466,7 +465,7 @@ fn run_command(command: String) -> ProcessResult<()> {
         // The code never actually reaches beyond this point in case execl is successfully called,
         // regardless of whether the jobcommand fails or succeeds.
         // I believe the implementation of execv in nix is wrong and never returns Err(Errno::last()).
-        return Err(CriticalError::ProgramRun(command, Errno::last()));
+        return Err(CriticalError::ExeclRun);
     }
 
     Err(CriticalError::Command(command))

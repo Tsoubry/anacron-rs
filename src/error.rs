@@ -9,9 +9,9 @@ pub enum CriticalError {
     ArgParse,
     Command(String),
     EnvVarGetSet,
+    ExeclRun,
     Fork,
     NavigateRoot,
-    ProgramRun(String, Errno),
     SetEnv,
     TabFile(String),
     TimestampParse(i64),
@@ -39,11 +39,9 @@ impl fmt::Debug for CriticalError {
                 f,
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
+            CriticalError::ExeclRun => write!(f, "execl() error"),
             CriticalError::Fork => write!(f, "can't fork process!"),
             CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
-            CriticalError::ProgramRun(cmd, errno) => {
-                write!(f, "execl() error: '{errno}' when trying to run command: {cmd}")
-            }
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
             CriticalError::TabFile(path) => write!(f, "can't read from file: {path}!"),
             CriticalError::TimestampParse(time) => write!(
