@@ -78,7 +78,7 @@ fn main() -> ProcessResult<()> {
         explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
     }
 
-    set_signal_handling();
+    set_signal_handling()?;
 
     let mut running_jobs: usize = 0;
 

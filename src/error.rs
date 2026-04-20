@@ -13,6 +13,7 @@ pub enum CriticalError {
     Fork,
     NavigateRoot,
     SetEnv,
+    SetSigHandler,
     TabFile(String),
     TimestampParse(i64),
     TsDir(io::Error),
@@ -43,6 +44,7 @@ impl fmt::Debug for CriticalError {
             CriticalError::Fork => write!(f, "can't fork process!"),
             CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
+            CriticalError::SetSigHandler => write!(f, "Failed to set signal handler"),
             CriticalError::TabFile(path) => write!(f, "can't read from file: {path}!"),
             CriticalError::TimestampParse(time) => write!(
                 f,

@@ -197,10 +197,10 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
                 return None;
             }
 
-            Some(line)
+            Some((idx + 1, line))
         })
-        .for_each(|parsing_error| {
-            warn!("Parsing error: {parsing_error}"); // TODO: better message
+        .for_each(|(line_number, line)| {
+            warn!("Parsing error at line {line_number}: {line}");
         });
 
     Ok((tab, env_variables))
