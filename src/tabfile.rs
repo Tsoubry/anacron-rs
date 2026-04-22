@@ -240,7 +240,107 @@ pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
 mod tests {
     use super::*;
 
-    // TODO: test sort_jobs
+    #[test]
+    fn test_sort_jobs() {
+        let mut tab = Anacrontab {
+            random_delay: None,
+            start_hours: None,
+            start_hours_end: None,
+            preferred_hour: None,
+            jobs: vec![
+                Job {
+                    period: Period::Daily,
+                    delay: 20,
+                    identifier: Rc::from("job3"),
+                    command: String::from("command3"),
+                    pid: None,
+                    arg_num: -1,
+                    tab_line: 2,
+                    env_variables_stop_at: 0,
+                },
+                Job {
+                    period: Period::Daily,
+                    delay: 10,
+                    identifier: Rc::from("job1"),
+                    command: String::from("command1"),
+                    pid: None,
+                    arg_num: -1,
+                    tab_line: 0,
+                    env_variables_stop_at: 0,
+                },
+                Job {
+                    period: Period::Daily,
+                    delay: 10,
+                    identifier: Rc::from("job2"),
+                    command: String::from("command2"),
+                    pid: None,
+                    arg_num: -1,
+                    tab_line: 1,
+                    env_variables_stop_at: 0,
+                },
+                Job {
+                    period: Period::Weekly,
+                    delay: 35,
+                    identifier: Rc::from("job5"),
+                    command: String::from("command5"),
+                    pid: None,
+                    arg_num: 3,
+                    tab_line: 3,
+                    env_variables_stop_at: 0,
+                },
+                Job {
+                    period: Period::Monthly,
+                    delay: 25,
+                    identifier: Rc::from("job4"),
+                    command: String::from("command4"),
+                    pid: None,
+                    arg_num: 2,
+                    tab_line: 4,
+                    env_variables_stop_at: 0,
+                },
+            ],
+        };
+
+        // Test sorting without now flag
+        tab.sort_jobs(true);
+
+        // Jobs should be sorted by delay first, then by tab_line
+        assert_eq!(tab.jobs[0].identifier.as_ref(), "job1");
+        assert_eq!(tab.jobs[1].identifier.as_ref(), "job2");
+        assert_eq!(tab.jobs[2].identifier.as_ref(), "job3");
+        assert_eq!(tab.jobs[3].identifier.as_ref(), "job4");
+        assert_eq!(tab.jobs[4].identifier.as_ref(), "job5");
+
+        // Test with different arg_num values and now flag
+        tab.jobs = vec![
+            Job {
+                period: Period::Daily,
+                delay: 5,
+                identifier: Rc::from("job_high_priority"),
+                command: String::from("command"),
+                pid: None,
+                arg_num: 0,
+                tab_line: 5,
+                env_variables_stop_at: 0,
+            },
+            Job {
+                period: Period::Daily,
+                delay: 1,
+                identifier: Rc::from("job_low_priority"),
+                command: String::from("command"),
+                pid: None,
+                arg_num: 1,
+                tab_line: 0,
+                env_variables_stop_at: 0,
+            },
+        ];
+
+        tab.sort_jobs(true);
+
+        // With now=true, arg_num takes precedence
+        assert_eq!(tab.jobs[0].identifier.as_ref(), "job_high_priority");
+        assert_eq!(tab.jobs[1].identifier.as_ref(), "job_low_priority");
+    }
 
     #[test]
     fn test_parsejob() {
