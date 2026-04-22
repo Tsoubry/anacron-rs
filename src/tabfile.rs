@@ -119,12 +119,11 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
             }
             "PREFERRED_HOUR" => {
                 if let Ok(parsed) = value.parse() {
-                    // TODO imo this should error if not correctly parsed
                     tab.preferred_hour = Some(parsed);
                 }
             }
             "MAILTO" => {
-                warn!("anacron: No mailing support in anacron-rs, not mailing output"); // TODO: might need to warn in a different place. 
+                warn!("anacron: No mailing support in anacron-rs, not mailing output");
             }
             _ => (),
         }
