@@ -60,11 +60,17 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    #[expect(clippy::unwrap_used, reason = "TODO")]
-    #[expect(clippy::unnecessary_wraps, reason = "Can this function error?")]
     pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
-        self.jobs.retain(|job| {
-            job.arg_num != -1
+        let mut idx = 0;
+
+        while idx < self.jobs.len() {
+            #[allow(
+                clippy::indexing_slicing,
+                reason = "bounds checking is not needed because idx is always smaller than the vector length"
+            )]
+            let job = &self.jobs[idx];
+
+            if job.arg_num != -1
                 && (cli_args.update_only
                     || cli_args.testing_only
                     || consider_job(
@@ -73,9 +79,13 @@ impl Anacrontab {
                         self.preferred_hour,
                         self.start_hours,
                         self.start_hours_end,
-                    )
-                    .unwrap())
-        });
+                    )?)
+            {
+                let _ = self.jobs.swap_remove(idx);
+            } else {
+                idx += 1;
+            }
+        }
 
         self.sort_jobs(cli_args.now);
 
@@ -180,7 +190,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         jobs: Vec::new(),
     };
 
-    let mut env_variables: Vec<String> = Vec::with_capacity(10);
+    let mut env_variables: EnvVars = Vec::with_capacity(10);
 
     input
         .lines()
