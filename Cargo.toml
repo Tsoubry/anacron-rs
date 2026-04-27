@@ -26,10 +26,6 @@ rand = { version = "0.10.1", default-features = false, features = ["sys_rng"] }
 signal-hook = "0.4.4"
 syslog = "7.0"
 
-[[bin]]
-name = "anacron"
-path = "src/main.rs"
-
 [profile.release]
 codegen-units = 1 # Slower compile, but smaller binary
 lto = true        # Enable Link-Time Optimization
@@ -59,6 +55,7 @@ integer_division = "allow"
 join_absolute_paths = "deny"
 let_underscore_must_use = "deny"
 min_ident_chars = "deny"
+multiple_crate_versions = "allow"
 option_env_unwrap = "deny"
 panicking_unwrap = "deny"
 pedantic = { level = "deny", priority = -1 }
