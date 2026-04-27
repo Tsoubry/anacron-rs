@@ -5,7 +5,8 @@ use getargs::{Opt, Options};
 
 use crate::error::{CriticalError, ProcessResult};
 
-pub const PROGRAM_NAME: &str = "anacron";
+pub const PROGRAM_NAME: &str = "anacron-rs";
+pub const PROGRAM_NAME_UPPER: &str = "Anacron-rs";
 
 #[allow(
     clippy::struct_excessive_bools,
@@ -96,28 +97,32 @@ impl CliArgs<'_> {
 }
 
 fn print_usage() {
-    println!("Usage:");
-    println!(" {PROGRAM_NAME} [options] [job] ...");
-    println!(" {PROGRAM_NAME} -T [-t anacrontab-file]");
-    println!("\nOptions:");
-    println!(" -s         Serialize execution of jobs");
-    println!(" -f         Force execution of jobs, even before their time");
-    println!(" -n         Run jobs with no delay, implies -s");
-    println!(" -d         Don't fork to the background");
-    println!(" -q         Suppress stderr messages, only applicable with -d");
-    println!(" -u         Update the timestamps without actually running anything");
-    println!(" -V         Print version information");
-    println!(" -h         Print this message");
-    println!(" -t <file>  Use alternative anacrontab");
-    println!(" -T         Test an anacrontab");
-    println!(" -S <dir>   Select a different spool directory");
-    println!("\nSee the anacron(8) manpage for more details.");
+    print!(
+        "Usage:\n  \
+             {PROGRAM_NAME} [options] [job] ...\n  \
+             {PROGRAM_NAME} [-V|-h]\n  \
+             {PROGRAM_NAME} -T [-t anacrontab-file]\n\
+             \nOptions:\n  \
+             -s         Serialize execution of jobs\n  \
+             -f         Force execution of jobs, even before their time\n  \
+             -n         Run jobs with no delay, implies -s\n  \
+             -d         Don't fork to the background\n  \
+             -q         Suppress stderr messages, only applicable with -d\n  \
+             -u         Update the timestamps without actually running anything\n  \
+             -V         Print version information\n  \
+             -h         Print this message\n  \
+             -t <file>  Use alternative anacrontab\n  \
+             -T         Test an anacrontab\n  \
+             -S <dir>   Select a different spool directory\n\
+             \nSee the anacron(8) manpage for more details.\n"
+    );
 }
 
 fn print_version() {
     let version = env!("CARGO_PKG_VERSION");
-    println!("Anacron {version}");
-    println!(
-        "Anacron-rs is an Anacron rewrite in Rust, see original project in <https://github.com/cronie-crond/cronie/blob/master/README.anacron>"
+    print!(
+        "{PROGRAM_NAME_UPPER} {version}\n\
+        {PROGRAM_NAME_UPPER} is a rewrite of Anacron in Rust.\n\
+        For the original project, check <https://github.com/cronie-crond/cronie/blob/master/README.anacron>.\n"
     );
 }

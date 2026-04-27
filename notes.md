@@ -32,7 +32,7 @@ I could use the original qsort from libc. But that's unsafe and it's still not v
 
 ### Using Chrono
 
-I can save up about 50kb in binary size when leaving out Chrono.
+I can save up about 20kb in binary size when leaving out Chrono. Not worth it.
 
 ### Unsafe
 
