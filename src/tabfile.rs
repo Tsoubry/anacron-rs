@@ -36,6 +36,7 @@ impl TryFrom<&str> for Period {
     }
 }
 
+// TODO: I believe env vars in Linux need to be repr by OsString
 type EnvVars = Vec<String>;
 
 #[derive(Debug, PartialEq)]

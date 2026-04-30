@@ -45,6 +45,7 @@ unused_results = "deny"
 absolute_paths = "deny"
 allow_attributes_without_reason = "deny"
 arbitrary_source_item_ordering = "deny"
+# TODO: can I deny this?
 arithmetic_side_effects = "allow"
 cargo = { level = "deny", priority = -1 }
 clone_on_ref_ptr = "deny"
@@ -58,6 +59,7 @@ min_ident_chars = "deny"
 multiple_crate_versions = "allow"
 option_env_unwrap = "deny"
 panicking_unwrap = "deny"
+panic = "deny"
 pedantic = { level = "deny", priority = -1 }
 rc_buffer = "deny"
 semicolon_inside_block = "deny"
