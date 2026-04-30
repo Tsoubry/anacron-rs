@@ -1,5 +1,7 @@
 # Notes
 
+TODO: handle all cases described in <https://corrode.dev/blog/bugs-rust-wont-catch/>.
+
 On the process.
 
 ## Compiling the Original Anacron
@@ -30,9 +32,11 @@ Instructions are there.
 
 I could use the original qsort from libc. But that's unsafe and it's still not very readable.
 
-### Using Chrono
+### File Descriptors
 
-I can save up about 20kb in binary size when leaving out Chrono. Not worth it.
+At first I saw all these OwnedFd being used in clang, didn't understand it but copied it all.
+Later on I learned this is a best practice, the default way to read/write files with Rust is fine for normal users
+but not secure for system tools.
 
 ### Unsafe
 

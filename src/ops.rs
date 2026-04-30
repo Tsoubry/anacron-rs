@@ -87,6 +87,7 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
 }
 
 pub fn ensure_spool_dir(spooldir: &str) -> io::Result<()> {
+    // TODO: check for permissions, apply them directly at creation time
     let path = Path::new(spooldir);
     fs::create_dir_all(path)
 }
