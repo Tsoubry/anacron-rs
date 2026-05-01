@@ -71,3 +71,8 @@ Tools to try:
 - <https://github.com/google/oss-fuzz>
 - <https://github.com/google/clusterfuzz>
 - <https://github.com/AFLplusplus/AFLplusplus>
+
+## Other Remarks
+
+- There seemed to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
+This is also reported by some other community member, but isn't fixed yet.
