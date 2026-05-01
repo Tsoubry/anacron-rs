@@ -1,4 +1,5 @@
 use std::{
+    env,
     fs::{DirBuilder, File, OpenOptions, Permissions, set_permissions},
     io::{self, Read as _, Write as _},
     os::unix::{
@@ -9,6 +10,7 @@ use std::{
     rc::Rc,
 };
 
+use log::warn;
 use nix::{
     fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
     unistd::{fchown, getgid, getuid},
@@ -89,4 +91,25 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
 pub fn ensure_spool_dir(spooldir: &str) -> io::Result<()> {
     let path = Path::new(spooldir);
     DirBuilder::new().recursive(true).mode(0o755).create(path)
+}
+
+pub fn ensure_utf8_locale() {
+    let keys = ["LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE"];
+
+    for key in keys {
+        if let Some(value) = env::var_os(key) {
+            let lower = value.to_ascii_lowercase();
+            let lossy = lower.to_string_lossy();
+
+            if lossy.trim().is_empty() {
+                continue;
+            }
+
+            if lossy.contains("utf-8") || lossy.contains("utf8") || lossy.contains("utf_8") {
+                return;
+            }
+        }
+    }
+
+    warn!("Non-UTF-8 locale detected. Note that for all parsing tasks UTF-8 is expected!");
 }
