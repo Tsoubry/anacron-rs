@@ -9,3 +9,5 @@ Anacron-rs is backwards compatible with the original Anacron with some important
 
 - Only UTF-8 encoding is supported.
 - The sendmail functionality isn't implemented (yet).
+- Warning and error messages alongside exit codes emitted in the logs can be different in order to explain better what went wrong.
+But when anacron-rs returns non-zero exit codes, they would've also been in the original anacron.

@@ -218,7 +218,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         .for_each(|(line_number, line)| {
             // Remark: in the original anacron handling of errors happens differently and returns reg_err or reg_invalid
             // depending on the situation.
-            warn!("Parsing error at line {line_number}: {line}");
+            warn!("anacron: Invalid syntax in {path} on line {line_number}: {line} - skipping this line");
             complained = true;
         });
 
