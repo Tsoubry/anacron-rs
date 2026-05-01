@@ -22,7 +22,7 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
-    ops::ensure_spool_dir,
+    ops::{ensure_spool_dir, ensure_utf8_locale},
     scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep},
     tabfile::{parse_anacrontab, set_environment_variables},
 };
@@ -52,6 +52,8 @@ fn main() -> ProcessResult<()> {
     }
 
     record_start_date();
+
+    ensure_utf8_locale();
 
     let (mut tab, env_vars) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;

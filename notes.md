@@ -16,6 +16,8 @@ Instructions are there.
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
+  - I chose to only support UTF-8 (Rust default) and no other encodings like ASCII to keep compatibility,
+  they complicate things a lot, but it's technically possible. However all modern systems should use Unicode nowadays.
 - Deciding on how close to keep to the original code. For instance:
   - Use libc/nix crates or use Rusts' std or a third-party crate?
   - There are some global variables for storing time info. However, it is really inconsistent
