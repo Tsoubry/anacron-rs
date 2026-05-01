@@ -47,6 +47,7 @@ fn main() -> ProcessResult<()> {
         }
         init_syslog();
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
+        // TODO: updates primary pid
     } else {
         init_simplelog();
     }
@@ -60,6 +61,7 @@ fn main() -> ProcessResult<()> {
     tab.arrange_jobs(&arguments)?;
 
     if arguments.testing_only {
+        // TODO: this should error if there are complaints and have non-zero exit code
         return Ok(());
     }
 

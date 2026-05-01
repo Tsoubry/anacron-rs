@@ -8,7 +8,7 @@ all: release
 
 fmt:
 	@$(CARGO) +nightly fmt
-	
+
 check:
 	@$(CARGO) check
 
@@ -32,7 +32,14 @@ clean:
 
 test:
 	@$(CARGO) test
-	
-# TODO: integration tests
+
+test-requirements:
+	mkdir -p tests/spool
+
+test-original: test-requirements
+	cd tests && ./tests.sh "$(shell which anacron)"
+
+test-anacron-rs:
+	cd tests && ./tests.sh "../target/release/anacron-rs"
 
 check-all: check check-fmt clippy test

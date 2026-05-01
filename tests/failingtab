@@ -1,0 +1,17 @@
+# /etc/anacrontab: configuration file for anacron
+
+# See anacron(8) and anacrontab(5) for details.
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+LOGNAME=root
+MAILTO=""
+MAILFROM=cron-$USER@cron.com
+NO_MAIL_OUTPUT=false
+RANDOM_DELAY=30
+# Anacron jobs will start between 6am and 8am.
+START_HOURS_RANGE=6-14
+PREFERRED_HOUR=10
+
+# These replace cron's entries
+1	5	fail	sleep 5
