@@ -23,7 +23,10 @@ use crate::{
     error::{CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
     ops::{ensure_spool_dir, ensure_utf8_locale},
-    scheduling::{explain_intentations, fake_jobs, launch_job, set_signal_handling, time_till, wait_children, xsleep},
+    scheduling::{
+        explain_intentations, fake_jobs, launch_job, set_in_background, set_signal_handling, time_till, wait_children,
+        xsleep,
+    },
     tabfile::{parse_anacrontab, set_environment_variables},
 };
 
@@ -41,6 +44,11 @@ fn main() -> ProcessResult<()> {
         return Ok(());
     }
 
+    // TODO: whatever this is
+    // if ((cwd = open ("./", O_RDONLY)) == -1) {
+    // die_e ("Can't save current directory");
+    //    }
+
     if !arguments.no_daemon && !arguments.testing_only {
         if cfg!(debug_assertions) {
             debug!("Moving process to the background.");
@@ -48,6 +56,7 @@ fn main() -> ProcessResult<()> {
         init_syslog();
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         // TODO: updates primary pid
+        set_in_background(true);
     } else {
         init_simplelog();
     }
