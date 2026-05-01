@@ -4,7 +4,7 @@ use log::warn;
 use nix::unistd::Pid;
 
 use crate::{
-    cli::CliArgs,
+    cli::{CliArgs, PROGRAM_NAME_UPPER},
     error::{CriticalError, ProcessResult},
     scheduling::consider_job,
 };
@@ -120,20 +120,26 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
             "RANDOM_DELAY" => {
                 if let Ok(parsed) = value.parse() {
                     tab.random_delay = Some(parsed);
+                } else {
+                    return false;
                 }
             }
             "START_HOURS_RANGE" => {
                 if let Some(range) = parse_start_hours(value) {
                     (tab.start_hours, tab.start_hours_end) = (Some(range.0), Some(range.1));
+                } else {
+                    return false;
                 }
             }
             "PREFERRED_HOUR" => {
                 if let Ok(parsed) = value.parse() {
                     tab.preferred_hour = Some(parsed);
+                } else {
+                    return false;
                 }
             }
             "MAILTO" => {
-                warn!("anacron: No mailing support in anacron-rs, not mailing output");
+                warn!("anacron: No mailing support in {PROGRAM_NAME_UPPER}, not mailing output");
             }
             _ => (),
         }
@@ -179,8 +185,6 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
 }
 
 pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars, bool)> {
-    let mut complained = false;
-
     // read in everything all at once on purpose. No point to use a bufreader
     let input = read_to_string(path).map_err(|_| CriticalError::TabFile(path.to_string()))?;
 
@@ -193,6 +197,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
     };
 
     let mut env_variables: EnvVars = Vec::with_capacity(10);
+    let mut complained = false;
 
     input
         .lines()
@@ -211,6 +216,8 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
             Some((idx.saturating_add(1), line))
         })
         .for_each(|(line_number, line)| {
+            // Remark: in the original anacron handling of errors happens differently and returns reg_err or reg_invalid
+            // depending on the situation.
             warn!("Parsing error at line {line_number}: {line}");
             complained = true;
         });
@@ -482,7 +489,6 @@ mod tests {
     fn test_wrong_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
-        // TODO: there are mistakes in the parsing, it forgets errors in parsing env vars
         let wrongtab = parse_anacrontab("tests/wrongtab", job_args);
         assert!(wrongtab.is_ok());
 
