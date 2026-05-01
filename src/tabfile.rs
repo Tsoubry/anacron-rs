@@ -178,7 +178,9 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
     None
 }
 
-pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars)> {
+pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars, bool)> {
+    let mut complained = false;
+
     // read in everything all at once on purpose. No point to use a bufreader
     let input = read_to_string(path).map_err(|_| CriticalError::TabFile(path.to_string()))?;
 
@@ -194,8 +196,8 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
 
     input
         .lines()
-        .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .enumerate()
+        .filter(|(_, line)| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|(idx, line)| {
             if let Some(job) = parse_job(line, idx, job_args, env_variables.len()) {
                 tab.jobs.push(job);
@@ -210,9 +212,10 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         })
         .for_each(|(line_number, line)| {
             warn!("Parsing error at line {line_number}: {line}");
+            complained = true;
         });
 
-    Ok((tab, env_variables))
+    Ok((tab, env_variables, complained))
 }
 
 // Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
@@ -449,7 +452,7 @@ mod tests {
         let tab_result = parse_anacrontab("tests/anacrontab2", job_args);
         assert!(tab_result.is_ok());
 
-        if let Ok((tab2, env_vars)) = tab_result {
+        if let Ok((tab2, env_vars, complained)) = tab_result {
             assert!(set_environment_variables(env_vars).is_ok());
             assert_eq!(tab2.random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
@@ -457,6 +460,8 @@ mod tests {
             assert_eq!(tab2.preferred_hour, Some(10));
 
             assert_eq!(tab2.jobs.len(), 3);
+
+            assert!(!complained);
 
             if let Some(first_job) = tab2.jobs.first()
                 && let Ok(vars) = get_environment_variables(first_job.env_variables_stop_at)
@@ -477,10 +482,12 @@ mod tests {
     fn test_wrong_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
+        // TODO: there are mistakes in the parsing, it forgets errors in parsing env vars
         let wrongtab = parse_anacrontab("tests/wrongtab", job_args);
         assert!(wrongtab.is_ok());
 
-        if let Ok((tab3, _)) = wrongtab {
+        if let Ok((tab3, _, complained)) = wrongtab {
+            assert!(complained);
             assert!(tab3.jobs.is_empty());
         };
     }

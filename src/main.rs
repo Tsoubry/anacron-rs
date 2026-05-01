@@ -56,12 +56,14 @@ fn main() -> ProcessResult<()> {
 
     ensure_utf8_locale();
 
-    let (mut tab, env_vars) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
+    let (mut tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;
     tab.arrange_jobs(&arguments)?;
 
     if arguments.testing_only {
-        // TODO: this should error if there are complaints and have non-zero exit code
+        if complained {
+            return Err(CriticalError::FailedTests);
+        }
         return Ok(());
     }
 
