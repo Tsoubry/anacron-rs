@@ -22,7 +22,7 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
-    ops::{ensure_spool_dir, ensure_utf8_locale},
+    ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
         explain_intentations, fake_jobs, launch_job, set_in_background, set_signal_handling, time_till, wait_children,
         xsleep,
@@ -44,10 +44,7 @@ fn main() -> ProcessResult<()> {
         return Ok(());
     }
 
-    // TODO: whatever this is
-    // if ((cwd = open ("./", O_RDONLY)) == -1) {
-    // die_e ("Can't save current directory");
-    //    }
+    ensure_current_directory_save()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
         if cfg!(debug_assertions) {

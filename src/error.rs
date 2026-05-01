@@ -8,6 +8,7 @@ pub enum CriticalError {
     Arg(String),
     ArgParse,
     Command(String),
+    CwdSave,
     EnvVarGetSet,
     ExeclRun,
     FailedTests,
@@ -37,6 +38,7 @@ impl fmt::Debug for CriticalError {
             }
             CriticalError::ArgParse => write!(f, "argument parsing error"),
             CriticalError::Command(cmd) => write!(f, "invalid command: {cmd}"),
+            CriticalError::CwdSave => write!(f, "Can't save current directory"),
             CriticalError::EnvVarGetSet => write!(
                 f,
                 "An error occurred when trying to get or set environment variables. This should never happen!"
