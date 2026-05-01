@@ -1,8 +1,8 @@
 use std::{
-    fs::{self, File, OpenOptions, Permissions, set_permissions},
+    fs::{DirBuilder, File, OpenOptions, Permissions, set_permissions},
     io::{self, Read as _, Write as _},
     os::unix::{
-        fs::{OpenOptionsExt as _, PermissionsExt as _},
+        fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _},
         io::OwnedFd,
     },
     path::{Path, PathBuf},
@@ -87,7 +87,6 @@ pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
 }
 
 pub fn ensure_spool_dir(spooldir: &str) -> io::Result<()> {
-    // TODO: check for permissions, apply them directly at creation time
     let path = Path::new(spooldir);
-    fs::create_dir_all(path)
+    DirBuilder::new().recursive(true).mode(0o755).create(path)
 }
