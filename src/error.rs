@@ -10,6 +10,7 @@ pub enum CriticalError {
     Command(String),
     EnvVarGetSet,
     ExeclRun,
+    FailedTests,
     Fork,
     NavigateRoot,
     SetEnv,
@@ -41,6 +42,7 @@ impl fmt::Debug for CriticalError {
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
             CriticalError::ExeclRun => write!(f, "execl() error"),
+            CriticalError::FailedTests => write!(f, "Testing failed!"), // warning logs are already emitted
             CriticalError::Fork => write!(f, "can't fork process!"),
             CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
