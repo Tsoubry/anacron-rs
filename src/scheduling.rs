@@ -66,7 +66,7 @@ pub fn consider_job(
             }
         };
 
-        let day_delta = get_current_days() - day_number;
+        let day_delta = get_current_days().saturating_sub(day_number);
 
         let period_days = match job.period {
             Period::Days(days) => days,
@@ -111,7 +111,7 @@ pub fn consider_job(
             }
         }
 
-        let jobtime = get_current_seconds() + i64::from(job.delay) * 60;
+        let jobtime = get_current_seconds().saturating_add(i64::from(job.delay).saturating_mul(60));
 
         let ts = parse_timestamp(jobtime)?;
 
@@ -284,12 +284,12 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
         return 0;
     }
 
-    let job_time = start_sec + i64::from(delay) * 60;
+    let job_time = start_sec.saturating_add(i64::from(delay).saturating_mul(60));
 
     if job_time <= start_sec {
         return 0;
     }
-    job_time - start_sec
+    job_time.saturating_sub(start_sec)
 }
 
 #[expect(clippy::todo, reason = "Figure this out")]
@@ -319,16 +319,17 @@ fn tend_job(
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
     // TODO: cleanup, maybe start owning job
+    // Most of this is not correct, status is handled completely different.
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
-        _ => info!("Job `{}` terminated due to signal {}", &job.identifier, -status),
+        _ => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
     }
 
     job.pid = None;
 
-    *running_jobs -= 1;
+    *running_jobs = running_jobs.saturating_sub(1);
 
     Ok(())
 }
@@ -409,7 +410,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
         }
     }
 
-    *running_jobs += 1;
+    *running_jobs = running_jobs.saturating_add(1);
 
     Ok(())
 }

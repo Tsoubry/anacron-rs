@@ -84,7 +84,7 @@ impl Anacrontab {
             {
                 let _ = self.jobs.swap_remove(idx);
             } else {
-                idx += 1;
+                idx = idx.saturating_add(1);
             }
         }
 
@@ -207,7 +207,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
                 return None;
             }
 
-            Some((idx + 1, line))
+            Some((idx.saturating_add(1), line))
         })
         .for_each(|(line_number, line)| {
             warn!("Parsing error at line {line_number}: {line}");

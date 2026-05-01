@@ -1,3 +1,8 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    reason = "ops are always bounded depending on the context"
+)]
+
 use std::sync::OnceLock;
 
 use chrono::{DateTime, Datelike as _, Local};
