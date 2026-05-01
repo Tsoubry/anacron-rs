@@ -10,7 +10,7 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 use nix::unistd;
 use syslog::{Facility, Formatter5424, Logger, LoggerBackend};
 
-use crate::cli::PROGRAM_NAME;
+use crate::{cli::PROGRAM_NAME, scheduling::get_is_in_background};
 
 cfg_select! {
     debug_assertions => {
@@ -57,7 +57,7 @@ impl Log for Logger5424 {
     }
 
     fn log(&self, record: &Record) {
-        if self.enabled(record.metadata()) {
+        if self.enabled(record.metadata()) && !get_is_in_background() {
             //FIXME: temporary patch to compile
             let msg = format!("{}", record.args());
             let btree: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();

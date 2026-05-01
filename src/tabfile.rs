@@ -185,7 +185,7 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
 }
 
 pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars, bool)> {
-    // read in everything all at once on purpose. No point to use a bufreader
+    // Read in everything all at once on purpose. No point in using a bufreader.
     let input = read_to_string(path).map_err(|_| CriticalError::TabFile(path.to_string()))?;
 
     let mut tab = Anacrontab {

@@ -34,6 +34,8 @@ use crate::{
     tabfile::{Job, Period, get_environment_variables},
 };
 
+static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
@@ -150,6 +152,14 @@ pub fn consider_job(
         info!("Job `{}' locked by another anacron - skipping", job.identifier);
         Ok(false)
     }
+}
+
+pub fn set_in_background(in_bg: bool) {
+    IN_BACKGROUND.store(in_bg, Ordering::Relaxed);
+}
+
+pub fn get_is_in_background() -> bool {
+    IN_BACKGROUND.load(Ordering::Relaxed)
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
@@ -400,7 +410,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     unsafe {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
-                // TODO: in_background = 1;
+                set_in_background(true);
                 run_job(job)?;
                 return Ok(());
             }
