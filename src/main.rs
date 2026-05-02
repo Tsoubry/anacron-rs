@@ -11,6 +11,7 @@ mod tabfile;
 use std::{
     process,
     time::{SystemTime, UNIX_EPOCH},
+    u64,
 };
 
 use log::{debug, info};
@@ -33,8 +34,9 @@ use crate::{
 fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
-    #[allow(clippy::cast_possible_truncation, reason = "safe to downcast")]
-    let _rng = SmallRng::seed_from_u64(u64::from(process::id()).saturating_add(now.as_nanos() as u64));
+    let _rng = SmallRng::seed_from_u64(
+        u64::from(process::id()).saturating_add(u64::try_from(now.as_nanos()).unwrap_or(u64::MIN)),
+    );
 
     let arguments = CliArgs::parse(argv::iter())?;
 
