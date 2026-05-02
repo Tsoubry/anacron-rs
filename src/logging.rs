@@ -78,7 +78,7 @@ pub fn init_simplelog() {
 
 pub fn init_syslog() {
     let formatter = Formatter3164 {
-        facility: Facility::LOG_USER,
+        facility: Facility::LOG_CRON,
         hostname: unistd::gethostname().ok().and_then(|name| name.into_string().ok()),
         process: PROGRAM_NAME.into(),
         pid: process::id(),
