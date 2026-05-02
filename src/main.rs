@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use log::{debug, info};
+use log::info;
 use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng as _, rngs::SmallRng};
@@ -46,11 +46,11 @@ fn main() -> ProcessResult<()> {
     ensure_current_directory_save()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
-        init_syslog();
         if cfg!(debug_assertions) {
-            debug!("Moving process to the background.");
+            println!("Moving process to the background.");
         }
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
+        init_syslog();
         set_primary_pid();
         // TODO: this: if (setsid() == -1) die_e("setsid() error");
         set_in_background(true);

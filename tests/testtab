@@ -13,5 +13,5 @@ PREFERRED_HOUR=NA
 
 # These replace cron's entries
 TEST_VAR=a
-1	5	testrun echo SUCCESS; /bin/true
-2	5	testrun echo FAILURE; /bin/false
+1	5	testrun1 echo SUCCESS; /bin/true
+2	5	testrun2 echo FAILURE; /bin/false
