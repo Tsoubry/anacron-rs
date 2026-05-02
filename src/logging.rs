@@ -37,7 +37,7 @@ impl Log for SimpleLogger {
 
 // Something is wrong with the Formatter3164 of Syslog, using it causes duplicates of hostname, process and pid.
 // So I have to adapt it :-\
-pub struct SyslogFormatter;
+struct SyslogFormatter;
 
 impl<T: Display> LogFormat<T> for SyslogFormatter {
     fn format<W: io::Write>(&self, w: &mut W, severity: Severity, message: T) -> SyslogResult<()> {
@@ -45,7 +45,7 @@ impl<T: Display> LogFormat<T> for SyslogFormatter {
     }
 }
 
-pub struct Logger3164 {
+struct Logger3164 {
     logger: Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>,
 }
 
