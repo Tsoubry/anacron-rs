@@ -388,7 +388,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
 
         // set_var can panic, so run checks before that
         if !key.is_empty() && !key.contains('\0') && !value.contains('\0') {
-            // SAFETY: This is safe to call in a single threaded function, which this is.
+            // SAFETY: This is safe to call in a single thread
             // Everything runs sequentially and env vars are read only at a later stage in run_job
             unsafe {
                 env::set_var(key, value);

@@ -11,7 +11,6 @@ mod tabfile;
 use std::{
     process,
     time::{SystemTime, UNIX_EPOCH},
-    u64,
 };
 
 use log::{debug, info};

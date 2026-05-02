@@ -10,3 +10,6 @@ $ANACRON -t anacrontab -T
 $ANACRON -f -n -d -t anacrontab -S spool
 
 # $ANACRON -f -n -d -t failingtab -S spool
+
+# sudo su
+# ../target/release/anacron-rs -f -n -t testtab -S spool
