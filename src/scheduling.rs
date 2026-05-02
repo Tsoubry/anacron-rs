@@ -2,11 +2,11 @@ use std::{
     env,
     ffi::CString,
     os::raw::c_char,
-    ptr,
+    process, ptr,
     rc::Rc,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     thread::sleep,
     time::{Duration, SystemTime},
@@ -35,6 +35,7 @@ use crate::{
 };
 
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe default, anacron will never get this process id.
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
@@ -160,6 +161,14 @@ pub fn set_in_background(in_bg: bool) {
 
 pub fn get_is_in_background() -> bool {
     IN_BACKGROUND.load(Ordering::Relaxed)
+}
+
+pub fn set_primary_pid() {
+    PRIMARY_PID.store(process::id(), Ordering::Relaxed);
+}
+
+pub fn get_primary_pid() -> u32 {
+    PRIMARY_PID.load(Ordering::Relaxed)
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]

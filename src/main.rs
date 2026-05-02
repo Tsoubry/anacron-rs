@@ -24,8 +24,8 @@ use crate::{
     gregor::{get_current_seconds, record_start_date},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
-        explain_intentations, fake_jobs, launch_job, set_in_background, set_signal_handling, time_till, wait_children,
-        xsleep,
+        explain_intentations, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling,
+        time_till, wait_children, xsleep,
     },
     tabfile::{parse_anacrontab, set_environment_variables},
 };
@@ -33,10 +33,8 @@ use crate::{
 fn main() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
-    let pid = process::id();
-
     #[allow(clippy::cast_possible_truncation, reason = "safe to downcast")]
-    let _rng = SmallRng::seed_from_u64(u64::from(pid).saturating_add(now.as_nanos() as u64));
+    let _rng = SmallRng::seed_from_u64(u64::from(process::id()).saturating_add(now.as_nanos() as u64));
 
     let arguments = CliArgs::parse(argv::iter())?;
 
@@ -52,10 +50,12 @@ fn main() -> ProcessResult<()> {
             debug!("Moving process to the background.");
         }
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
-        // TODO: updates primary pid
+        set_primary_pid();
+        // TODO: this: if (setsid() == -1) die_e("setsid() error");
         set_in_background(true);
     } else {
         init_simplelog();
+        set_primary_pid();
     }
 
     record_start_date();
