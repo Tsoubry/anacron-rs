@@ -1,15 +1,12 @@
+use core::fmt::Display;
 use std::{
     error, io,
     os::unix::net::UnixDatagram,
-    process,
     sync::{Arc, Mutex},
 };
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
-use nix::unistd;
-use syslog::{Facility, Formatter3164, Logger, LoggerBackend};
-
-use crate::cli::PROGRAM_NAME;
+use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
 cfg_select! {
     debug_assertions => {
@@ -38,8 +35,18 @@ impl Log for SimpleLogger {
     }
 }
 
+// Something is wrong with the Formatter3164 of Syslog, using it causes duplicates of hostname, process and pid.
+// So I have to adapt it :-\
+pub struct SyslogFormatter;
+
+impl<T: Display> LogFormat<T> for SyslogFormatter {
+    fn format<W: io::Write>(&self, w: &mut W, severity: Severity, message: T) -> SyslogResult<()> {
+        write!(w, "<{}>{}", Facility::LOG_CRON as u8 | severity as u8, message).map_err(SyslogError::Write)
+    }
+}
+
 pub struct Logger3164 {
-    logger: Arc<Mutex<Logger<LoggerBackend, Formatter3164>>>,
+    logger: Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>,
 }
 
 #[allow(
@@ -77,14 +84,7 @@ pub fn init_simplelog() {
 }
 
 pub fn init_syslog() {
-    let formatter = Formatter3164 {
-        facility: Facility::LOG_CRON,
-        hostname: unistd::gethostname().ok().and_then(|name| name.into_string().ok()),
-        process: PROGRAM_NAME.into(),
-        pid: process::id(),
-    };
-
-    let logger = match get_syslogger(formatter) {
+    let logger = match get_syslogger() {
         Err(error) => {
             warn_no_logging(Box::new(error));
             return;
@@ -104,12 +104,12 @@ fn warn_no_logging(error: Box<dyn error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
 }
 
-fn get_syslogger(formatter: Formatter3164) -> io::Result<Logger<LoggerBackend, Formatter3164>> {
+fn get_syslogger() -> io::Result<Logger<LoggerBackend, SyslogFormatter>> {
     let sock = UnixDatagram::unbound()?;
     sock.connect("/dev/log")?;
 
     let logger = Logger {
-        formatter,
+        formatter: SyslogFormatter,
         backend: LoggerBackend::Unix(sock),
     };
 
