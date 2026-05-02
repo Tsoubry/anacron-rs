@@ -20,7 +20,7 @@ use rand::{SeedableRng as _, rngs::SmallRng};
 
 use crate::{
     cli::CliArgs,
-    error::{CriticalError, ProcessResult},
+    error::{AppResult, CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
@@ -30,7 +30,11 @@ use crate::{
     tabfile::{parse_anacrontab, set_environment_variables},
 };
 
-fn main() -> ProcessResult<()> {
+fn main() -> AppResult<()> {
+    run().into()
+}
+
+fn run() -> ProcessResult<()> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
     let _rng = SmallRng::seed_from_u64(

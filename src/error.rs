@@ -1,4 +1,10 @@
-use std::{error, ffi::OsString, fmt, io, process, rc::Rc};
+use std::{
+    error,
+    ffi::OsString,
+    fmt, io, process,
+    process::{ExitCode, Termination},
+    rc::Rc,
+};
 
 use nix::errno::Errno;
 
@@ -6,6 +12,7 @@ use crate::scheduling::get_primary_pid;
 
 pub type ProcessResult<T> = Result<T, CriticalError>;
 
+#[derive(Debug)]
 pub enum CriticalError {
     Arg(String),
     ArgParse,
@@ -28,8 +35,12 @@ pub enum CriticalError {
     TsFileUpdate(Rc<str>),
 }
 
-// Impl Debug manually because fn main() -> ProcessResult<...> returns Debug instead of Display for some reason
-impl fmt::Debug for CriticalError {
+#[allow(
+    clippy::use_debug,
+    clippy::unnecessary_debug_formatting,
+    reason = "Some debug fmt is necessary to be able to print items"
+)]
+impl fmt::Display for CriticalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             CriticalError::Arg(opt) => {
@@ -74,17 +85,30 @@ impl fmt::Debug for CriticalError {
     }
 }
 
-impl fmt::Display for CriticalError {
-    #[expect(clippy::use_debug, reason = "no other way to print some errors right now")]
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
 impl error::Error for CriticalError {}
 
 impl From<io::Error> for CriticalError {
     fn from(value: io::Error) -> Self {
         CriticalError::TsDir(value)
+    }
+}
+
+pub struct AppResult<T>(ProcessResult<T>);
+
+impl<T> Termination for AppResult<T> {
+    fn report(self) -> ExitCode {
+        match self.0 {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        }
+    }
+}
+
+impl<T> From<ProcessResult<T>> for AppResult<T> {
+    fn from(value: ProcessResult<T>) -> Self {
+        Self(value)
     }
 }
