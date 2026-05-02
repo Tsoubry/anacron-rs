@@ -1,6 +1,8 @@
-use std::{error, ffi::OsString, fmt, io, rc::Rc};
+use std::{error, ffi::OsString, fmt, io, process, rc::Rc};
 
 use nix::errno::Errno;
+
+use crate::scheduling::get_primary_pid;
 
 pub type ProcessResult<T> = Result<T, CriticalError>;
 
@@ -62,7 +64,13 @@ impl fmt::Debug for CriticalError {
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path:?}: {err}"),
             CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
+        }?;
+
+        if process::id() == get_primary_pid() {
+            write!(f, "\nanacron: Aborted")?;
         }
+
+        Ok(())
     }
 }
 
