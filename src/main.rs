@@ -47,10 +47,10 @@ fn main() -> ProcessResult<()> {
     ensure_current_directory_save()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
+        init_syslog();
         if cfg!(debug_assertions) {
             debug!("Moving process to the background.");
         }
-        init_syslog();
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         // TODO: updates primary pid
         set_in_background(true);
