@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
-    error,
-    io::Write as _,
+    error, io,
+    os::unix::net::UnixDatagram,
     process,
     sync::{Arc, Mutex},
 };
@@ -39,6 +39,7 @@ impl Log for SimpleLogger {
     }
 }
 
+// TODO: is there no better, faster logger without arc and mutex?
 pub struct Logger5424 {
     logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
 }
@@ -52,9 +53,8 @@ impl Log for Logger5424 {
         metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
     }
 
-    fn flush(&self) {
-        self.logger.lock().unwrap().backend.flush().unwrap();
-    }
+    // for LoggerBackend::Unix, flushing doesn't do anything, so might as well skip it.
+    fn flush(&self) {}
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) && !get_is_in_background() {
@@ -87,7 +87,7 @@ pub fn init_syslog() {
         pid: process::id(),
     };
 
-    let logger = match syslog::unix(formatter) {
+    let logger = match get_syslogger(formatter) {
         Err(error) => {
             warn_no_logging(Box::new(error));
             return;
@@ -105,4 +105,16 @@ pub fn init_syslog() {
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
 fn warn_no_logging(error: Box<dyn error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
+}
+
+fn get_syslogger(formatter: Formatter5424) -> io::Result<Logger<LoggerBackend, Formatter5424>> {
+    let sock = UnixDatagram::unbound()?;
+    sock.connect("/dev/log")?;
+
+    let logger = Logger {
+        formatter,
+        backend: LoggerBackend::Unix(sock),
+    };
+
+    Ok(logger)
 }
