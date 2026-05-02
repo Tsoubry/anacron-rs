@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     error, io,
     os::unix::net::UnixDatagram,
     process,
@@ -8,7 +7,7 @@ use std::{
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use nix::unistd;
-use syslog::{Facility, Formatter5424, Logger, LoggerBackend};
+use syslog::{Facility, Formatter3164, Logger, LoggerBackend};
 
 use crate::{cli::PROGRAM_NAME, scheduling::get_is_in_background};
 
@@ -39,16 +38,15 @@ impl Log for SimpleLogger {
     }
 }
 
-// TODO: is there no better, faster logger without arc and mutex?
-pub struct Logger5424 {
-    logger: Arc<Mutex<Logger<LoggerBackend, Formatter5424>>>,
+pub struct Logger3164 {
+    logger: Arc<Mutex<Logger<LoggerBackend, Formatter3164>>>,
 }
 
 #[allow(
-    clippy::unwrap_used,
-    reason = "Deadlocks are not expected and we need unwrap on the lock since it's very difficult to error handle at this point"
+    clippy::expect_used,
+    reason = "Deadlocks are not expected and we need expect on the lock since it's very difficult to error handle at this point"
 )]
-impl Log for Logger5424 {
+impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {
         metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
     }
@@ -58,17 +56,15 @@ impl Log for Logger5424 {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) && !get_is_in_background() {
-            //FIXME: temporary patch to compile
-            let msg = format!("{}", record.args());
-            let btree: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-            let mut logger = self.logger.lock().unwrap();
+            let message = format!("{}", record.args());
+            let mut logger = self.logger.lock().expect("Can't acquire mutex for logger!");
             match record.level() {
-                Level::Error => logger.err((1, btree, msg)),
-                Level::Warn => logger.warning((1, btree, msg)),
-                Level::Info => logger.info((1, btree, msg)),
-                Level::Debug | Level::Trace => logger.debug((1, btree, msg)),
+                Level::Error => logger.err(message),
+                Level::Warn => logger.warning(message),
+                Level::Info => logger.info(message),
+                Level::Debug | Level::Trace => logger.debug(message),
             }
-            .unwrap();
+            .expect("Can't format logs");
         }
     }
 }
@@ -80,7 +76,7 @@ pub fn init_simplelog() {
 }
 
 pub fn init_syslog() {
-    let formatter = Formatter5424 {
+    let formatter = Formatter3164 {
         facility: Facility::LOG_USER,
         hostname: unistd::gethostname().ok().and_then(|name| name.into_string().ok()),
         process: PROGRAM_NAME.into(),
@@ -92,7 +88,7 @@ pub fn init_syslog() {
             warn_no_logging(Box::new(error));
             return;
         }
-        Ok(syslogger) => Logger5424 {
+        Ok(syslogger) => Logger3164 {
             logger: Arc::new(Mutex::new(syslogger)),
         },
     };
@@ -107,7 +103,7 @@ fn warn_no_logging(error: Box<dyn error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
 }
 
-fn get_syslogger(formatter: Formatter5424) -> io::Result<Logger<LoggerBackend, Formatter5424>> {
+fn get_syslogger(formatter: Formatter3164) -> io::Result<Logger<LoggerBackend, Formatter3164>> {
     let sock = UnixDatagram::unbound()?;
     sock.connect("/dev/log")?;
 
