@@ -9,7 +9,7 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 use nix::unistd;
 use syslog::{Facility, Formatter3164, Logger, LoggerBackend};
 
-use crate::{cli::PROGRAM_NAME, scheduling::get_is_in_background};
+use crate::cli::PROGRAM_NAME;
 
 cfg_select! {
     debug_assertions => {
@@ -55,7 +55,8 @@ impl Log for Logger3164 {
     fn flush(&self) {}
 
     fn log(&self, record: &Record) {
-        if self.enabled(record.metadata()) && !get_is_in_background() {
+        if self.enabled(record.metadata()) {
+            // TODO: && !get_is_in_background()
             let message = format!("{}", record.args());
             let mut logger = self.logger.lock().expect("Can't acquire mutex for logger!");
             match record.level() {

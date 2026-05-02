@@ -13,3 +13,8 @@ $ANACRON -f -n -d -t anacrontab -S spool
 
 # sudo su
 # ../target/release/anacron-rs -f -n -t testtab -S spool
+
+# cargo build
+# sudo su
+# ../target/debug/anacron-rs -f -n -t testtab -S spool
+
