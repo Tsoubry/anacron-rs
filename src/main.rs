@@ -25,7 +25,7 @@ use crate::{
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling, time_till,
-        wait_children, xsleep,
+        wait_children, wait_jobs, xsleep,
     },
     tabfile::{parse_anacrontab, set_environment_variables},
 };
@@ -61,7 +61,7 @@ fn run() -> ProcessResult<()> {
         set_primary_pid();
     }
 
-    record_start_date();
+    let (year, month, day) = record_start_date();
 
     ensure_utf8_locale();
 
@@ -89,17 +89,15 @@ fn run() -> ProcessResult<()> {
 
     explain_intentions(&tab.jobs, arguments.now, arguments.serialize);
 
-    set_signal_handling()?;
+    set_signal_handling()?; // TODO: this still needs to be triple checked
 
     let mut running_jobs: usize = 0;
 
-    // TODO: everything needs to be redesigned, tend_children problem and mutable in nested loops with weird references.
-
-    for job in tab.jobs {
+    for job in &tab.jobs {
         xsleep(time_till(*current_seconds, job.delay, arguments.now), &mut running_jobs)?;
 
         if arguments.serialize {
-            // TODO wait_jobs()
+            wait_jobs(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?; // TODO: fix everything
         }
 
         launch_job(job, &mut running_jobs)?;

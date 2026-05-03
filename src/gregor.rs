@@ -105,7 +105,9 @@ pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
 )]
-pub fn record_start_date() {
+/// This is not only the official start of anacron, but will also decide what date will be set in the spool file after
+/// running (NOT the date of when the job finished). Same behavior as original Anacron.
+pub fn record_start_date() -> (i32, u32, u32) {
     let now: DateTime<Local> = Local::now();
 
     let now_seconds = now.timestamp();
@@ -127,6 +129,7 @@ pub fn record_start_date() {
     if cfg!(debug_assertions) {
         debug!("Anacron started on {year:04}-{month:02}-{day:02}");
     }
+    (year, month, day)
 }
 
 #[allow(
@@ -192,7 +195,7 @@ mod tests {
 
     #[test]
     fn test_record_start_date() {
-        record_start_date();
+        let _ = record_start_date();
         let time_now = SystemTime::now();
 
         let time_now_secs = time_now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
