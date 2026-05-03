@@ -115,3 +115,9 @@ fn get_syslogger() -> io::Result<Logger<LoggerBackend, SyslogFormatter>> {
 
     Ok(logger)
 }
+
+pub fn debug_println(msg: &str) {
+    if cfg!(debug_assertions) {
+        println!("{msg}");
+    }
+}

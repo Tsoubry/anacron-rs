@@ -108,7 +108,10 @@ pub fn consider_job(
                 Period::Days(_) => unreachable!(),
             }
 
-            println!("Checking against {day_delta} with {period}");
+            if cfg!(debug_assertions) {
+                debug!("Checking against {day_delta} with {period}");
+            }
+
             if day_delta < period && day_delta != bypass {
                 return Ok(false);
             }
