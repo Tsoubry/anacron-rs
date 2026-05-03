@@ -35,7 +35,7 @@ use crate::{
 };
 
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
-static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe default, anacron will never get this process id.
+static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
@@ -226,7 +226,7 @@ fn wait_signal() {
 }
 
 pub fn wait_jobs(
-    job_array: &mut [Job],
+    job_array: &[Job],
     running_jobs: &mut usize,
     spooldir: &str,
     year: i32,
@@ -252,7 +252,8 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-            // tend_children(); TODO
+            // tend_children(job_array, running_jobs, spooldir, year, month, day_of_month); TODO: double check and fix
+            // issues
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) && cfg!(debug_assertions) {
             debug!("Received SIGUSR1");
@@ -329,7 +330,7 @@ fn xwait(pid: Pid) -> Option<i32> {
 }
 
 fn tend_job(
-    job: &mut Job,
+    job: &Job,
     status: i32,
     running_jobs: &mut usize,
     spooldir: &str,
@@ -340,8 +341,7 @@ fn tend_job(
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
-    // TODO: cleanup, maybe start owning job
-    // Most of this is not correct, status is handled completely different.
+    // TODO: Most of this is not correct, status is handled completely different.
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
@@ -349,7 +349,7 @@ fn tend_job(
         _ => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
     }
 
-    job.pid = None;
+    // job.pid = None; TODO: try Cell (or RefCell if that doesn't work)
 
     *running_jobs = running_jobs.saturating_sub(1);
 
@@ -357,7 +357,7 @@ fn tend_job(
 }
 
 fn tend_children(
-    job_array: &mut [Job],
+    job_array: &[Job],
     running_jobs: &mut usize,
     spooldir: &str,
     year: i32,
@@ -365,7 +365,7 @@ fn tend_children(
     day_of_month: u32,
 ) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
-    for job in job_array.iter_mut() {
+    for job in job_array {
         if let Some(pid) = job.pid
             && let Some(status) = xwait(pid)
         {
@@ -412,10 +412,10 @@ fn setup_env(job: &Job) -> ProcessResult<()> {
     Ok(())
 }
 
-pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
+pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     let _hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
-    setup_env(&job)?;
+    setup_env(job)?;
 
     // SAFETY: forking in order to start the job in another process.
     // This is fine since no weird other things are happening and this is single-threaded.
@@ -423,7 +423,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
                 set_in_background(true);
-                run_job(job)?;
+                run_job(&job.command)?;
                 return Ok(());
             }
             ForkResult::Parent { .. } => {
@@ -437,7 +437,7 @@ pub fn launch_job(job: Job, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
-fn run_job(job: Job) -> ProcessResult<()> {
+fn run_job(command: &str) -> ProcessResult<()> {
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRoot);
     }
@@ -450,8 +450,6 @@ fn run_job(job: Job) -> ProcessResult<()> {
     //     }
     // }
 
-    let Job { command, .. } = job;
-
     run_command(command)?;
 
     Ok(())
@@ -461,13 +459,13 @@ fn run_job(job: Job) -> ProcessResult<()> {
     clippy::unwrap_used,
     reason = "shell and arg1 are hardcoded cstring values and that can't fail"
 )]
-fn run_command(command: String) -> ProcessResult<()> {
+fn run_command(command: &str) -> ProcessResult<()> {
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 
     let null: *mut c_char = ptr::null_mut();
 
-    if let Ok(c_str_command) = CString::new(command.as_str()) {
+    if let Ok(c_str_command) = CString::new(command) {
         // There is no execl in the nix crate.
 
         // SAFETY: use the EXACT same functionality as the original anacron to run a command.
@@ -489,7 +487,8 @@ fn run_command(command: String) -> ProcessResult<()> {
         return Err(CriticalError::ExeclRun);
     }
 
-    Err(CriticalError::Command(command))
+    // TODO: consider using Rc for command
+    Err(CriticalError::Command(command.to_string()))
 }
 
 fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
@@ -511,7 +510,7 @@ mod tests {
             match fork().unwrap() {
                 ForkResult::Child => {
                     // the command itself actually doesn't matter, will succeed with /bin/false too.
-                    assert!(run_command(String::from("/bin/true")).is_ok());
+                    assert!(run_command("/bin/true").is_ok());
                 }
                 ForkResult::Parent { .. } => (),
             }
