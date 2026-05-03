@@ -75,5 +75,10 @@ Tools to try:
 
 ## Other Remarks
 
+### Bugs
+
+To solve or not to solve?
+
+- <https://github.com/cronie-crond/cronie/issues/122>
 - There seemed to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
 This is also reported by some other community member, but isn't fixed yet.
