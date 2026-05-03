@@ -507,7 +507,6 @@ fn run_command(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::ExeclRun);
     }
 
-    // TODO: consider using Rc for command
     Err(CriticalError::Command(command.to_string()))
 }
 
