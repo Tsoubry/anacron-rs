@@ -1,8 +1,6 @@
 # Notes
 
-TODO: handle all cases described in <https://corrode.dev/blog/bugs-rust-wont-catch/>.
-
-On the process.
+Notes about the process.
 
 ## Compiling the Original Anacron
 
@@ -40,9 +38,11 @@ At first I saw all these OwnedFd being used in clang, didn't understand it but c
 Later on I learned this is a best practice, the default way to read/write files with Rust is fine for normal users
 but not secure for system tools.
 
-### Unsafe
+### Safety and Correctness
 
 Focus on why we use some 'unsafe' in some places, and why it's ok.
+
+Interesting article followed to check for things Rust doesn't guard directly for: <https://corrode.dev/blog/bugs-rust-wont-catch/>.
 
 ### Forking in Linux
 

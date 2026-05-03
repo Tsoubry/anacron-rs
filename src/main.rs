@@ -94,16 +94,25 @@ fn run() -> ProcessResult<()> {
     let mut running_jobs: usize = 0;
 
     for job in &tab.jobs {
-        xsleep(time_till(*current_seconds, job.delay, arguments.now), &mut running_jobs)?;
+        let till_secs = time_till(*current_seconds, job.delay, arguments.now);
+        xsleep(
+            till_secs,
+            &tab.jobs,
+            &mut running_jobs,
+            arguments.spooldir,
+            year,
+            month,
+            day,
+        )?;
 
         if arguments.serialize {
-            wait_jobs(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?; // TODO: fix everything
+            wait_jobs(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
         }
 
         launch_job(job, &mut running_jobs)?;
     }
 
-    wait_children(&mut running_jobs)?;
+    wait_children(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 

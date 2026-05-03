@@ -239,21 +239,26 @@ pub fn wait_jobs(
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed) {
-            orderly_termination(running_jobs)?;
+            orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
     }
 
     Ok(())
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "Can this function error?")]
-pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
-    #[expect(clippy::while_immutable_condition, reason = "TODO")]
+pub fn wait_children(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-            // tend_children(job_array, running_jobs, spooldir, year, month, day_of_month); TODO: double check and fix
-            // issues
+            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            // TODO: double check and fix issues
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) && cfg!(debug_assertions) {
             debug!("Received SIGUSR1");
@@ -263,12 +268,19 @@ pub fn wait_children(running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
-fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<()> {
+fn orderly_termination(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) -> ProcessResult<()> {
     if cfg!(debug_assertions) {
         debug!("Received SIGUSR1");
     }
 
-    wait_children(running_jobs)?;
+    wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
     if cfg!(debug_assertions) {
         debug!("Exited");
     }
@@ -276,18 +288,26 @@ fn orderly_termination(running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
-pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
-    if n == 0 {
+pub fn xsleep(
+    secs: i64,
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    spooldir: &str,
+    year: i32,
+    month: u32,
+    day_of_month: u32,
+) -> ProcessResult<()> {
+    if secs == 0 {
         return Ok(());
     }
     let start = SystemTime::now();
-    while keep_waiting(start, n) {
+    while keep_waiting(start, secs) {
         wait_signal();
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
-            // tend_children(); // TODO
+            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
-            orderly_termination(running_jobs)?;
+            orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
     }
     GOT_SIGALRM.store(false, Ordering::Relaxed);
@@ -295,9 +315,9 @@ pub fn xsleep(n: i64, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
-fn keep_waiting(start: SystemTime, n: i64) -> bool {
+fn keep_waiting(start: SystemTime, secs: i64) -> bool {
     if let Ok(duration) = start.elapsed() {
-        return duration.as_secs() < n.cast_unsigned();
+        return duration.as_secs() < secs.cast_unsigned();
     }
     true
 }
