@@ -193,7 +193,7 @@ pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessR
     Ok(())
 }
 
-pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
+pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     for job in jobs {
         if now {
             info!("Will run job {}", job.identifier);
@@ -202,7 +202,7 @@ pub fn explain_intentations(jobs: &[Job], now: bool, serialize: bool) {
         }
     }
 
-    if serialize {
+    if serialize && !jobs.is_empty() {
         info!("Jobs will be executed sequentially");
     }
 }

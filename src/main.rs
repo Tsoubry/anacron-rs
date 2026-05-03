@@ -24,8 +24,8 @@ use crate::{
     logging::{debug_println, init_simplelog, init_syslog},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
-        explain_intentations, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling,
-        time_till, wait_children, xsleep,
+        explain_intentions, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling, time_till,
+        wait_children, xsleep,
     },
     tabfile::{parse_anacrontab, set_environment_variables},
 };
@@ -87,11 +87,7 @@ fn run() -> ProcessResult<()> {
 
     let njobs = tab.jobs.len();
 
-    if njobs > 0 {
-        // FIXME: is this only for when positional job arguments are shown? Or always, including "*" (equal to no
-        // positionals added)?
-        explain_intentations(&tab.jobs, arguments.now, arguments.serialize);
-    }
+    explain_intentions(&tab.jobs, arguments.now, arguments.serialize);
 
     set_signal_handling()?;
 
