@@ -14,7 +14,6 @@ use std::{
 };
 
 use log::info;
-use logging::{init_simplelog, init_syslog};
 use nix::unistd::daemon;
 use rand::{SeedableRng as _, rngs::SmallRng};
 
@@ -22,6 +21,7 @@ use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
+    logging::{debug_println, init_simplelog, init_syslog},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
         explain_intentations, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling,
@@ -50,9 +50,7 @@ fn run() -> ProcessResult<()> {
     ensure_current_directory_save()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
-        if cfg!(debug_assertions) {
-            println!("Moving process to the background.");
-        }
+        debug_println("Moving process to the background.");
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         init_syslog();
         set_primary_pid();

@@ -71,6 +71,7 @@ Tools to try:
 - <https://github.com/google/oss-fuzz>
 - <https://github.com/google/clusterfuzz>
 - <https://github.com/AFLplusplus/AFLplusplus>
+- <https://github.com/uutils/coreutils/tree/37ac49ee35f52f8fad557911dba9f0e7f0b4ce1b/fuzz/uufuzz>
 
 ## Other Remarks
 
