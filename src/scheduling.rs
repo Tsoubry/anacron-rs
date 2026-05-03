@@ -342,14 +342,13 @@ fn tend_job(
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
     // TODO: Most of this is not correct, status is handled completely different.
-
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
         _ => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
     }
 
-    // job.pid = None; TODO: try Cell (or RefCell if that doesn't work)
+    job.pid.set(None);
 
     *running_jobs = running_jobs.saturating_sub(1);
 
@@ -366,7 +365,7 @@ fn tend_children(
 ) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array {
-        if let Some(pid) = job.pid
+        if let Some(pid) = job.pid.get()
             && let Some(status) = xwait(pid)
         {
             tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
@@ -387,7 +386,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
         let value = &unstripped_value[1..];
 
         // Set the environmental variable
-        // Can be done with execve in run_job instead, but then the place where it can fail is not here.
+        // This could be done with execve in run_job but then the place where it can fail is not here.
 
         // set_var can panic, so run checks before that
         if !key.is_empty() && !key.contains('\0') && !value.contains('\0') {
@@ -426,8 +425,9 @@ pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
                 run_job(&job.command)?;
                 return Ok(());
             }
-            ForkResult::Parent { .. } => {
+            ForkResult::Parent { child } => {
                 info!("Job `{}` started", &job.identifier);
+                job.pid.set(Some(child));
             }
         }
     }
