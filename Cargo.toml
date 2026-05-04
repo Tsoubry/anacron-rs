@@ -30,7 +30,7 @@ syslog = "7.0"
 codegen-units = 1 # Slower compile, but smaller binary
 lto = true        # Enable Link-Time Optimization
 opt-level = "z"   # Optimize for size
-panic = "abort"   # Remove unwinding code for panics. TODO: revisit this, back to unwind?
+panic = "unwind"  # Don't optimize here, unwinding code for panics is important (in the rare cases that it occurs).
 strip = true      # Removes debug symbols (Cargo 1.64+)
 
 [lints.rust]
