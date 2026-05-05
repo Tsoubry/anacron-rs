@@ -37,6 +37,7 @@ use crate::{
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
+// TODO: this is wrong, will have to be removed
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
@@ -209,8 +210,9 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 
 pub fn set_signal_handling() -> ProcessResult<()> {
     let signals = [SIGALRM, SIGCHLD, SIGUSR1];
-    for &sig in &signals {
-        let _sigid = flag::register(sig, Arc::new(AtomicBool::new(false))).map_err(|_| CriticalError::SetSigHandler)?;
+    for sig in signals {
+        let term = Arc::new(AtomicBool::new(false));
+        let _sigid = flag::register(sig, Arc::clone(&term)).map_err(|_| CriticalError::SetSigHandler)?;
     }
 
     Ok(())
