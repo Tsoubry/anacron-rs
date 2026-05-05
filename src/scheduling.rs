@@ -1,27 +1,22 @@
 use std::{
     env,
     ffi::CString,
-    os::raw::c_char,
+    os::raw::{c_char, c_int},
     process, ptr,
     rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicU32, Ordering},
-    },
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
     thread::sleep,
     time::{Duration, SystemTime},
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
+use libc::{SA_NOCLDSTOP, sigaction, sigset_t};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{self, ForkResult, Pid, chdir, fork},
 };
-use signal_hook::{
-    consts::signal::{SIGALRM, SIGCHLD, SIGUSR1},
-    flag,
-};
+use signal_hook::consts::signal::{SIGALRM, SIGCHLD, SIGUSR1};
 
 use crate::{
     cli::CliArgs,
@@ -37,7 +32,6 @@ use crate::{
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
-// TODO: this is wrong, will have to be removed
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
@@ -209,11 +203,20 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 }
 
 pub fn set_signal_handling() -> ProcessResult<()> {
-    let signals = [SIGALRM, SIGCHLD, SIGUSR1];
-    for sig in signals {
-        let term = Arc::new(AtomicBool::new(false));
-        let _sigid = flag::register(sig, Arc::clone(&term)).map_err(|_| CriticalError::SetSigHandler)?;
+    let mut ss: sigset_t = unsafe { std::mem::zeroed() };
+
+    unsafe {
+        let _r = libc::sigemptyset(&mut ss);
+        let _r = libc::sigaddset(&mut ss, SIGALRM);
+        // TODO: sigaddset and more
     }
+
+    // TODO: really not sure about 0 c_int and i32
+    setup_sig_handler(SIGALRM, ss, 0)?;
+
+    setup_sig_handler(SIGCHLD, ss, SA_NOCLDSTOP as i32)?;
+
+    setup_sig_handler(SIGUSR1, ss, 0)?;
 
     Ok(())
 }
@@ -225,6 +228,27 @@ fn wait_signal() {
     {
         sleep(Duration::from_millis(100));
     }
+}
+
+// TODO: also do the other handles
+unsafe extern "C" fn handle_sigchld(_unused: c_int) {
+    GOT_SIGCHLD.store(true, Ordering::Relaxed);
+}
+
+fn setup_sig_handler(signum: c_int, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
+    let mut new: libc::sigaction = unsafe { std::mem::zeroed() };
+    new.sa_sigaction = handle_sigchld as *const () as usize;
+    new.sa_mask = sigset;
+    new.sa_flags = flags;
+
+    let mut old: libc::sigaction = unsafe { std::mem::zeroed() };
+
+    unsafe {
+        let _res = sigaction(signum, &new, &mut old);
+    }
+
+    Ok(())
+    // TODO: error based on res, if -1
 }
 
 pub fn wait_jobs(
@@ -485,7 +509,7 @@ fn run_command(command: &str) -> ProcessResult<()> {
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 
-    let null: *mut c_char = ptr::null_mut();
+    const NULL: *mut c_char = ptr::null_mut(); // FIXME: NOT mem::zeroed()?
 
     if let Ok(c_str_command) = CString::new(command) {
         // There is no execl in the nix crate.
@@ -499,7 +523,7 @@ fn run_command(command: &str) -> ProcessResult<()> {
                 shell.as_ptr(),
                 arg1.as_ptr(),
                 c_str_command.as_ptr(),
-                null,
+                NULL,
             );
         }
 
