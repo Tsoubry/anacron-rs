@@ -299,7 +299,6 @@ pub fn wait_children(
         wait_signal()?;
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
-            // TODO: double check and fix issues
         }
         if GOT_SIGUSR1.swap(false, Ordering::Relaxed) && cfg!(debug_assertions) {
             debug!("Received SIGUSR1");
@@ -309,6 +308,7 @@ pub fn wait_children(
     Ok(())
 }
 
+// check this one
 fn orderly_termination(
     job_array: &[Job],
     running_jobs: &mut usize,
@@ -329,6 +329,7 @@ fn orderly_termination(
     Ok(())
 }
 
+// check this one
 pub fn xsleep(
     secs: i64,
     job_array: &[Job],
@@ -503,6 +504,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::NavigateRoot);
     }
 
+    // TODO
     // Restore signal mask, what is this?
     // if let Some(ref old_mask) = jr.old_sigmask {
     //     if sigprocmask(SigmaskHow::SIG_SETMASK, Some(old_mask), None).is_err() {
