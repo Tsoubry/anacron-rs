@@ -10,7 +10,7 @@ use std::{
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
-use libc::{SA_NOCLDSTOP, sigaction, sigset_t};
+use libc::{SA_NOCLDSTOP, SIG_BLOCK, sigaction, sigaddset, sigemptyset, sigprocmask, sigset_t};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
@@ -204,11 +204,14 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 
 pub fn set_signal_handling() -> ProcessResult<()> {
     let mut ss: sigset_t = unsafe { std::mem::zeroed() };
+    let mut null: sigset_t = unsafe { std::mem::zeroed() };
 
     unsafe {
-        let _r = libc::sigemptyset(&mut ss);
-        let _r = libc::sigaddset(&mut ss, SIGALRM);
-        // TODO: sigaddset and more
+        check_c_error(sigemptyset(&mut ss), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&mut ss, SIGALRM), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&mut ss, SIGCHLD), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&mut ss, SIGUSR1), CriticalError::SigSet)?;
+        check_c_error(sigprocmask(SIG_BLOCK, &ss, &mut null), CriticalError::SigProcMask)?;
     }
 
     // TODO: really not sure about 0 c_int and i32
@@ -217,6 +220,10 @@ pub fn set_signal_handling() -> ProcessResult<()> {
     setup_sig_handler(SIGUSR1, handle_sigusr1 as *const () as usize, ss, 0)?;
 
     Ok(())
+}
+
+fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
+    if ret == -1 { Err(throw_err) } else { Ok(()) }
 }
 
 fn wait_signal() {
@@ -249,9 +256,7 @@ fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: 
     let mut old: libc::sigaction = unsafe { std::mem::zeroed() };
 
     unsafe {
-        if sigaction(signum, &new, &mut old) == -1 {
-            return Err(CriticalError::SigAction);
-        }
+        check_c_error(sigaction(signum, &new, &mut old), CriticalError::SigAction)?;
     }
 
     Ok(())
