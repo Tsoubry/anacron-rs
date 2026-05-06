@@ -212,11 +212,9 @@ pub fn set_signal_handling() -> ProcessResult<()> {
     }
 
     // TODO: really not sure about 0 c_int and i32
-    setup_sig_handler(SIGALRM, ss, 0)?;
-
-    setup_sig_handler(SIGCHLD, ss, SA_NOCLDSTOP as i32)?;
-
-    setup_sig_handler(SIGUSR1, ss, 0)?;
+    setup_sig_handler(SIGALRM, handle_sigalrm as *const () as usize, ss, 0)?;
+    setup_sig_handler(SIGCHLD, handle_sigchld as *const () as usize, ss, SA_NOCLDSTOP as i32)?;
+    setup_sig_handler(SIGUSR1, handle_sigusr1 as *const () as usize, ss, 0)?;
 
     Ok(())
 }
@@ -230,25 +228,33 @@ fn wait_signal() {
     }
 }
 
-// TODO: also do the other handles
+unsafe extern "C" fn handle_sigalrm(_unused: c_int) {
+    GOT_SIGALRM.store(true, Ordering::Relaxed);
+}
+
 unsafe extern "C" fn handle_sigchld(_unused: c_int) {
     GOT_SIGCHLD.store(true, Ordering::Relaxed);
 }
 
-fn setup_sig_handler(signum: c_int, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
+unsafe extern "C" fn handle_sigusr1(_unused: c_int) {
+    GOT_SIGUSR1.store(true, Ordering::Relaxed);
+}
+
+fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
     let mut new: libc::sigaction = unsafe { std::mem::zeroed() };
-    new.sa_sigaction = handle_sigchld as *const () as usize;
+    new.sa_sigaction = sig_handle;
     new.sa_mask = sigset;
     new.sa_flags = flags;
 
     let mut old: libc::sigaction = unsafe { std::mem::zeroed() };
 
     unsafe {
-        let _res = sigaction(signum, &new, &mut old);
+        if sigaction(signum, &new, &mut old) == -1 {
+            return Err(CriticalError::SigAction);
+        }
     }
 
     Ok(())
-    // TODO: error based on res, if -1
 }
 
 pub fn wait_jobs(
