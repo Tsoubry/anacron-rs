@@ -5,12 +5,11 @@ use std::{
     process, ptr,
     rc::Rc,
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
-    thread::sleep,
-    time::{Duration, SystemTime},
+    time::SystemTime,
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
-use libc::{SA_NOCLDSTOP, SIG_BLOCK, sigaction, sigaddset, sigemptyset, sigprocmask, sigset_t};
+use libc::{SA_NOCLDSTOP, SIG_BLOCK, sigaction, sigaddset, sigdelset, sigemptyset, sigprocmask, sigset_t, sigsuspend};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
@@ -214,7 +213,6 @@ pub fn set_signal_handling() -> ProcessResult<()> {
         check_c_error(sigprocmask(SIG_BLOCK, &ss, &mut null), CriticalError::SigProcMask)?;
     }
 
-    // TODO: really not sure about 0 c_int and i32
     setup_sig_handler(SIGALRM, handle_sigalrm as *const () as usize, ss, 0)?;
     setup_sig_handler(SIGCHLD, handle_sigchld as *const () as usize, ss, SA_NOCLDSTOP as i32)?;
     setup_sig_handler(SIGUSR1, handle_sigusr1 as *const () as usize, ss, 0)?;
@@ -226,13 +224,19 @@ fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
     if ret == -1 { Err(throw_err) } else { Ok(()) }
 }
 
-fn wait_signal() {
-    while !GOT_SIGALRM.load(Ordering::Relaxed)
-        && !GOT_SIGCHLD.load(Ordering::Relaxed)
-        && !GOT_SIGUSR1.load(Ordering::Relaxed)
-    {
-        sleep(Duration::from_millis(100));
-    }
+fn wait_signal() -> ProcessResult<()> {
+    let mut ss: sigset_t = unsafe { std::mem::zeroed() };
+    let null: sigset_t = unsafe { std::mem::zeroed() };
+
+    unsafe {
+        check_c_error(sigprocmask(0, &null, &mut ss), CriticalError::SigProcMask)?;
+        check_c_error(sigdelset(&mut ss, SIGALRM), CriticalError::SigSet)?;
+        check_c_error(sigdelset(&mut ss, SIGCHLD), CriticalError::SigSet)?;
+        check_c_error(sigdelset(&mut ss, SIGUSR1), CriticalError::SigSet)?;
+        let _err = sigsuspend(&ss); // TODO: err
+    };
+
+    Ok(())
 }
 
 unsafe extern "C" fn handle_sigalrm(_unused: c_int) {
@@ -248,12 +252,12 @@ unsafe extern "C" fn handle_sigusr1(_unused: c_int) {
 }
 
 fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
-    let mut new: libc::sigaction = unsafe { std::mem::zeroed() };
+    let mut new: sigaction = unsafe { std::mem::zeroed() };
     new.sa_sigaction = sig_handle;
     new.sa_mask = sigset;
     new.sa_flags = flags;
 
-    let mut old: libc::sigaction = unsafe { std::mem::zeroed() };
+    let mut old: sigaction = unsafe { std::mem::zeroed() };
 
     unsafe {
         check_c_error(sigaction(signum, &new, &mut old), CriticalError::SigAction)?;
@@ -271,7 +275,7 @@ pub fn wait_jobs(
     day_of_month: u32,
 ) -> ProcessResult<()> {
     while *running_jobs > 0 {
-        wait_signal();
+        wait_signal()?;
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
@@ -292,7 +296,7 @@ pub fn wait_children(
     day_of_month: u32,
 ) -> ProcessResult<()> {
     while *running_jobs > 0 {
-        wait_signal();
+        wait_signal()?;
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
             // TODO: double check and fix issues
@@ -339,7 +343,7 @@ pub fn xsleep(
     }
     let start = SystemTime::now();
     while keep_waiting(start, secs) {
-        wait_signal();
+        wait_signal()?;
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
