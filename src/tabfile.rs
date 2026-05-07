@@ -223,6 +223,9 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
             complained = true;
         });
 
+    tab.jobs.shrink_to_fit();
+    env_variables.shrink_to_fit();
+
     Ok((tab, env_variables, complained))
 }
 
