@@ -120,6 +120,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
             "RANDOM_DELAY" => {
                 if let Ok(parsed) = value.parse() {
                     tab.random_delay = Some(parsed);
+                    // TODO: random delay
                 } else {
                     return false;
                 }
