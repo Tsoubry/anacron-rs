@@ -89,7 +89,7 @@ fn run() -> ProcessResult<()> {
 
     explain_intentions(&tab.jobs, arguments.now, arguments.serialize);
 
-    set_signal_handling()?; // TODO: this still needs to be triple checked
+    set_signal_handling()?;
 
     let mut running_jobs: usize = 0;
 

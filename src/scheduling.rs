@@ -9,13 +9,15 @@ use std::{
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
-use libc::{SA_NOCLDSTOP, SIG_BLOCK, sigaction, sigaddset, sigdelset, sigemptyset, sigprocmask, sigset_t, sigsuspend};
+use libc::{
+    SA_NOCLDSTOP, SIG_BLOCK, SIGALRM, SIGCHLD, SIGUSR1, sigaction, sigaddset, sigdelset, sigemptyset, sigprocmask,
+    sigset_t, sigsuspend,
+};
 use log::{debug, info};
 use nix::{
     sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{self, ForkResult, Pid, chdir, fork},
 };
-use signal_hook::consts::signal::{SIGALRM, SIGCHLD, SIGUSR1};
 
 use crate::{
     cli::CliArgs,
