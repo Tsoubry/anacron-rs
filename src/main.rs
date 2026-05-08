@@ -47,6 +47,8 @@ fn run() -> ProcessResult<()> {
 
     ensure_current_directory_save()?;
 
+    // TODO: if (sigprocmask(0, NULL, &old_sigmask)) die_e("sigset error");
+
     if !arguments.no_daemon && !arguments.testing_only {
         debug_println("Moving process to the background.");
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
