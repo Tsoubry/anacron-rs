@@ -2,7 +2,10 @@ use core::fmt::Display;
 use std::{
     error, io,
     os::unix::net::UnixDatagram,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
@@ -17,13 +20,15 @@ cfg_select! {
     }
 }
 
+static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
+
 static LOGGER: SimpleLogger = SimpleLogger;
 
 struct SimpleLogger;
 
 impl Log for SimpleLogger {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= LEVELFILTER
+        metadata.level() <= LEVELFILTER && LOG_ENABLED.load(Ordering::Relaxed)
     }
 
     fn flush(&self) {}
@@ -55,7 +60,9 @@ struct Logger3164 {
 )]
 impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= log::max_level() && metadata.level() <= log::STATIC_MAX_LEVEL
+        metadata.level() <= log::max_level()
+            && metadata.level() <= log::STATIC_MAX_LEVEL
+            && LOG_ENABLED.load(Ordering::Relaxed)
     }
 
     // for LoggerBackend::Unix, flushing doesn't do anything, so might as well skip it.
@@ -97,6 +104,10 @@ pub fn init_syslog() {
     if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
     }
+}
+
+pub fn disable_log() {
+    LOG_ENABLED.store(false, Ordering::Relaxed);
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]

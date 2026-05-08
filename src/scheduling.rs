@@ -11,8 +11,8 @@ use std::{
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
 use libc::{
-    SA_NOCLDSTOP, SIG_BLOCK, SIGALRM, SIGCHLD, SIGUSR1, sigaction, sigaddset, sigdelset, sigemptyset, sigprocmask,
-    sigset_t, sigsuspend,
+    SA_NOCLDSTOP, SIG_BLOCK, SIG_SETMASK, SIGALRM, SIGCHLD, SIGUSR1, sigaction, sigaddset, sigdelset, sigemptyset,
+    sigprocmask, sigset_t, sigsuspend,
 };
 use log::{debug, info};
 use nix::{
@@ -27,9 +27,12 @@ use crate::{
         day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date, get_current_days,
         get_current_seconds,
     },
+    logging::disable_log,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{Job, Period, get_environment_variables},
 };
+
+// TODO: in background and log_enabled should probably be merged in 1 signal to enable the logger
 
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
@@ -250,7 +253,7 @@ fn wait_signal() -> ProcessResult<()> {
         check_c_error(sigdelset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
         check_c_error(sigdelset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
         check_c_error(sigdelset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
-        let _err = sigsuspend(&raw const ss); // TODO: err
+        let _ = sigsuspend(&raw const ss);
     };
 
     Ok(())
@@ -529,14 +532,18 @@ fn run_job(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::NavigateRoot);
     }
 
-    // TODO
-    // Restore signal mask, what is this?
-    // if let Some(ref old_mask) = jr.old_sigmask {
-    //     if sigprocmask(SigmaskHow::SIG_SETMASK, Some(old_mask), None).is_err() {
-    //         eprintln!("sigprocmask error");
-    //         exit(1);
-    //     }
-    // }
+    // SAFETY: signal handling using libc
+    unsafe {
+        let mut old_sigmask: sigset_t = mem::zeroed(); // TODO: this needs to be set global somehow
+        let mut null: sigset_t = mem::zeroed();
+
+        check_c_error(
+            sigprocmask(SIG_SETMASK, &raw mut old_sigmask, &raw mut null),
+            CriticalError::SigProcMask,
+        )?;
+    }
+
+    disable_log();
 
     run_command(command)?;
 
