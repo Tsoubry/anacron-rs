@@ -1,6 +1,7 @@
 use std::{
     env,
     ffi::CString,
+    mem,
     os::raw::{c_char, c_int},
     process, ptr,
     rc::Rc,
@@ -158,9 +159,10 @@ pub fn set_in_background(in_bg: bool) {
     IN_BACKGROUND.store(in_bg, Ordering::Relaxed);
 }
 
-pub fn get_is_in_background() -> bool {
-    IN_BACKGROUND.load(Ordering::Relaxed)
-}
+// TODO: use this function again
+// pub fn get_is_in_background() -> bool {
+//     IN_BACKGROUND.load(Ordering::Relaxed)
+// }
 
 pub fn set_primary_pid() {
     PRIMARY_PID.store(process::id(), Ordering::Relaxed);
@@ -203,20 +205,28 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     }
 }
 
+#[allow(
+    clippy::undocumented_unsafe_blocks,
+    reason = "Using libc for all signal handling requires a lot of unsafes. 
+    The exact same logic is used here as the original anacron."
+)]
 pub fn set_signal_handling() -> ProcessResult<()> {
-    let mut ss: sigset_t = unsafe { std::mem::zeroed() };
-    let mut null: sigset_t = unsafe { std::mem::zeroed() };
+    let mut ss: sigset_t = unsafe { mem::zeroed() };
+    let mut null: sigset_t = unsafe { mem::zeroed() };
 
     unsafe {
-        check_c_error(sigemptyset(&mut ss), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&mut ss, SIGALRM), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&mut ss, SIGCHLD), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&mut ss, SIGUSR1), CriticalError::SigSet)?;
-        check_c_error(sigprocmask(SIG_BLOCK, &ss, &mut null), CriticalError::SigProcMask)?;
+        check_c_error(sigemptyset(&raw mut ss), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
+        check_c_error(sigaddset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
+        check_c_error(
+            sigprocmask(SIG_BLOCK, &raw const ss, &raw mut null),
+            CriticalError::SigProcMask,
+        )?;
     }
 
     setup_sig_handler(SIGALRM, handle_sigalrm as *const () as usize, ss, 0)?;
-    setup_sig_handler(SIGCHLD, handle_sigchld as *const () as usize, ss, SA_NOCLDSTOP as i32)?;
+    setup_sig_handler(SIGCHLD, handle_sigchld as *const () as usize, ss, SA_NOCLDSTOP)?;
     setup_sig_handler(SIGUSR1, handle_sigusr1 as *const () as usize, ss, 0)?;
 
     Ok(())
@@ -226,16 +236,21 @@ fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
     if ret == -1 { Err(throw_err) } else { Ok(()) }
 }
 
+#[allow(
+    clippy::undocumented_unsafe_blocks,
+    reason = "Using libc for all signal handling requires a lot of unsafes. 
+    The exact same logic is used here as the original anacron."
+)]
 fn wait_signal() -> ProcessResult<()> {
-    let mut ss: sigset_t = unsafe { std::mem::zeroed() };
-    let null: sigset_t = unsafe { std::mem::zeroed() };
-
     unsafe {
-        check_c_error(sigprocmask(0, &null, &mut ss), CriticalError::SigProcMask)?;
-        check_c_error(sigdelset(&mut ss, SIGALRM), CriticalError::SigSet)?;
-        check_c_error(sigdelset(&mut ss, SIGCHLD), CriticalError::SigSet)?;
-        check_c_error(sigdelset(&mut ss, SIGUSR1), CriticalError::SigSet)?;
-        let _err = sigsuspend(&ss); // TODO: err
+        let mut ss: sigset_t = mem::zeroed();
+        let null: sigset_t = mem::zeroed();
+
+        check_c_error(sigprocmask(0, &raw const null, &raw mut ss), CriticalError::SigProcMask)?;
+        check_c_error(sigdelset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
+        check_c_error(sigdelset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
+        check_c_error(sigdelset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
+        let _err = sigsuspend(&raw const ss); // TODO: err
     };
 
     Ok(())
@@ -253,16 +268,24 @@ unsafe extern "C" fn handle_sigusr1(_unused: c_int) {
     GOT_SIGUSR1.store(true, Ordering::Relaxed);
 }
 
+#[allow(
+    clippy::undocumented_unsafe_blocks,
+    reason = "Using libc for all signal handling requires a lot of unsafes. 
+    The exact same logic is used here as the original anacron."
+)]
 fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
-    let mut new: sigaction = unsafe { std::mem::zeroed() };
+    let mut new: sigaction = unsafe { mem::zeroed() };
     new.sa_sigaction = sig_handle;
     new.sa_mask = sigset;
     new.sa_flags = flags;
 
-    let mut old: sigaction = unsafe { std::mem::zeroed() };
+    let mut old: sigaction = unsafe { mem::zeroed() };
 
     unsafe {
-        check_c_error(sigaction(signum, &new, &mut old), CriticalError::SigAction)?;
+        check_c_error(
+            sigaction(signum, &raw const new, &raw mut old),
+            CriticalError::SigAction,
+        )?;
     }
 
     Ok(())
@@ -525,10 +548,10 @@ fn run_job(command: &str) -> ProcessResult<()> {
     reason = "shell and arg1 are hardcoded cstring values and that can't fail"
 )]
 fn run_command(command: &str) -> ProcessResult<()> {
+    const NULL: *mut c_char = ptr::null_mut(); // FIXME: NOT mem::zeroed()?
+
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
-
-    const NULL: *mut c_char = ptr::null_mut(); // FIXME: NOT mem::zeroed()?
 
     if let Ok(c_str_command) = CString::new(command) {
         // There is no execl in the nix crate.

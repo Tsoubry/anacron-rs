@@ -1,5 +1,3 @@
-#![expect(dead_code, reason = "still WIP")]
-
 mod cli;
 mod error;
 mod gregor;

@@ -24,7 +24,6 @@ pub enum CriticalError {
     Fork,
     NavigateRoot,
     SetEnv,
-    SetSigHandler,
     SigAction,
     SigProcMask,
     SigSet,
@@ -64,7 +63,6 @@ impl fmt::Display for CriticalError {
             CriticalError::Fork => write!(f, "can't fork process!"),
             CriticalError::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             CriticalError::SetEnv => write!(f, "Can't set the environment"),
-            CriticalError::SetSigHandler => write!(f, "Failed to set signal handler"), // TODO
             CriticalError::SigAction => write!(f, "sigaction error"),
             CriticalError::SigProcMask => write!(f, "sigprocmask error"),
             CriticalError::SigSet => write!(f, "sigset error"),
