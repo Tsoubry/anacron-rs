@@ -126,9 +126,7 @@ pub fn record_start_date() -> (i32, u32, u32) {
         .expect("Can't set days, this should never happen!");
 
     let (year, month, day) = get_current_date(&now);
-    if cfg!(debug_assertions) {
-        debug!("Anacron started on {year:04}-{month:02}-{day:02}");
-    }
+    debug!("Anacron started on {year:04}-{month:02}-{day:02}");
     (year, month, day)
 }
 
