@@ -11,6 +11,8 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
+// Note: I choose to have a fixed, hardcoded value for my logging,
+// based on whether it was compiled with debug or release.
 cfg_select! {
     debug_assertions => {
         const LEVELFILTER: LevelFilter = LevelFilter::Debug;
@@ -28,7 +30,7 @@ struct SimpleLogger;
 
 impl Log for SimpleLogger {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= LEVELFILTER && LOG_ENABLED.load(Ordering::Relaxed)
+        metadata.level() <= log::max_level() && LOG_ENABLED.load(Ordering::Relaxed)
     }
 
     fn flush(&self) {}
@@ -60,9 +62,7 @@ struct Logger3164 {
 )]
 impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= log::max_level()
-            && metadata.level() <= log::STATIC_MAX_LEVEL
-            && LOG_ENABLED.load(Ordering::Relaxed)
+        metadata.level() <= log::max_level() && LOG_ENABLED.load(Ordering::Relaxed)
     }
 
     // for LoggerBackend::Unix, flushing doesn't do anything, so might as well skip it.
@@ -101,7 +101,7 @@ pub fn init_syslog() {
         },
     };
 
-    if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
+    if let Err(error) = log::set_boxed_logger(Box::new(logger)) {
         warn_no_logging(Box::new(error));
     }
 }
@@ -125,10 +125,4 @@ fn get_syslogger() -> io::Result<Logger<LoggerBackend, SyslogFormatter>> {
     };
 
     Ok(logger)
-}
-
-pub fn debug_println(msg: &str) {
-    if cfg!(debug_assertions) {
-        println!("{msg}");
-    }
 }

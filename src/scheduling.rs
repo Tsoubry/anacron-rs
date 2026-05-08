@@ -108,9 +108,7 @@ pub fn consider_job(
                 Period::Days(_) => unreachable!(),
             }
 
-            if cfg!(debug_assertions) {
-                debug!("Checking against {day_delta} with {period}");
-            }
+            debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
                 return Ok(false);
@@ -125,12 +123,10 @@ pub fn consider_job(
             && !cli_args.now
             && ts.hour() != pref_hour
         {
-            if cfg!(debug_assertions) {
-                debug!(
-                    "The job's {} preferred hour {} was missed, skipping the job.",
-                    &job.identifier, pref_hour
-                );
-            }
+            debug!(
+                "The job's {} preferred hour {} was missed, skipping the job.",
+                &job.identifier, pref_hour
+            );
 
             return Ok(false);
         }
@@ -139,12 +135,10 @@ pub fn consider_job(
             && !cli_args.now
             && (ts.hour() < start || ts.hour() >= end)
         {
-            if cfg!(debug_assertions) {
-                debug!(
-                    "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
-                    &job.identifier, start, end
-                );
-            }
+            debug!(
+                "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
+                &job.identifier, start, end
+            );
             return Ok(false);
         }
     }
@@ -328,7 +322,7 @@ pub fn wait_children(
         if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
-        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) && cfg!(debug_assertions) {
+        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
         }
     }
@@ -345,14 +339,10 @@ fn orderly_termination(
     month: u32,
     day_of_month: u32,
 ) -> ProcessResult<()> {
-    if cfg!(debug_assertions) {
-        debug!("Received SIGUSR1");
-    }
+    debug!("Received SIGUSR1");
 
     wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
-    if cfg!(debug_assertions) {
-        debug!("Exited");
-    }
+    debug!("Exited");
 
     Ok(())
 }

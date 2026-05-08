@@ -19,7 +19,7 @@ use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
-    logging::{debug_println, init_simplelog, init_syslog},
+    logging::{init_simplelog, init_syslog},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling, time_till,
@@ -50,7 +50,7 @@ fn run() -> ProcessResult<()> {
     // TODO: if (sigprocmask(0, NULL, &old_sigmask)) die_e("sigset error");
 
     if !arguments.no_daemon && !arguments.testing_only {
-        debug_println("Moving process to the background.");
+        println!("Moving process to the background.");
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         init_syslog();
         set_primary_pid();
