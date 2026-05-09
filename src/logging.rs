@@ -58,7 +58,7 @@ struct Logger3164 {
 
 #[allow(
     clippy::expect_used,
-    reason = "Deadlocks are not expected and we need expect on the lock since it's very difficult to error handle at this point"
+    reason = "Deadlocks are not expected and we to unwrap since it's very difficult to fix things at this point"
 )]
 impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {

@@ -38,17 +38,25 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 
     // Set close-on-exec flag
     if let Err(error) = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)) {
-        return Err(CriticalError::TsFileCloseOnExec(path.into_os_string(), error));
+        return Err(CriticalError::TsFileCloseOnExec(
+            path.to_str().map(Rc::<str>::from).unwrap_or_default(),
+            error,
+        ));
     }
 
     // Change ownership to current user and group
     if fchown(&fd, Some(getuid()), Some(getgid())).is_err() {
-        return Err(CriticalError::TsFileChown(path.into_os_string()));
+        return Err(CriticalError::TsFileChown(
+            path.to_str().map(Rc::<str>::from).unwrap_or_default(),
+        ));
     }
 
     // Set file permissions to 0600
     if let Err(error) = set_permissions(&path, Permissions::from_mode(0o600)) {
-        return Err(CriticalError::TsFilePermissions(path.into_os_string(), error));
+        return Err(CriticalError::TsFilePermissions(
+            path.to_str().map(Rc::<str>::from).unwrap_or_default(),
+            error,
+        ));
     }
 
     Ok(fd)

@@ -1,7 +1,5 @@
 use std::{
-    error,
-    ffi::OsString,
-    fmt, io, process,
+    error, fmt, io, process,
     process::{ExitCode, Termination},
     rc::Rc,
 };
@@ -30,18 +28,13 @@ pub enum CriticalError {
     TabFile(Rc<str>),
     TimestampParse(i64),
     TsDir(io::Error),
-    TsFileChown(OsString),
-    TsFileCloseOnExec(OsString, Errno),
+    TsFileChown(Rc<str>),
+    TsFileCloseOnExec(Rc<str>, Errno),
     TsFileOpen(Rc<str>),
-    TsFilePermissions(OsString, io::Error),
+    TsFilePermissions(Rc<str>, io::Error),
     TsFileUpdate(Rc<str>),
 }
 
-#[allow(
-    clippy::use_debug,
-    clippy::unnecessary_debug_formatting,
-    reason = "Some debug fmt is necessary to be able to print items"
-)]
 impl fmt::Display for CriticalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
@@ -72,12 +65,12 @@ impl fmt::Display for CriticalError {
                 "Something's wrong with either the system clock or the job delay. Jobtime of {time} is out of range for parsing into a timestamp."
             ),
             CriticalError::TsDir(err) => write!(f, "Can't create spooldir(s): {err}"),
-            CriticalError::TsFileChown(path) => write!(f, "Can't chown timestamp file {path:?}"),
+            CriticalError::TsFileChown(path) => write!(f, "Can't chown timestamp file {path}"),
             CriticalError::TsFileCloseOnExec(path, errno) => {
-                write!(f, "Failed to set close-on-exec flag for {path:?}: {errno}")
+                write!(f, "Failed to set close-on-exec flag for {path}: {errno}")
             }
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
-            CriticalError::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path:?}: {err}"),
+            CriticalError::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path}: {err}"),
             CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
         }?;
 
