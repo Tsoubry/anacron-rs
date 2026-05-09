@@ -84,9 +84,7 @@ impl CliArgs<'_> {
                 },
                 Opt::Long(opt_string) => return Err(CriticalError::Arg(Rc::from(opt_string))),
                 Opt::Short(opt_char) => {
-                    return Err(CriticalError::Arg(Rc::from(format!(
-                        "unrecognized option: -{opt_char}"
-                    ))));
+                    return Err(CriticalError::Arg(Rc::from(format!("-{opt_char} not recognized"))));
                 }
             }
         }

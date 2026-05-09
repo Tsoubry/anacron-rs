@@ -572,7 +572,7 @@ fn run_command(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::ExeclRun);
     }
 
-    Err(CriticalError::Command(command.to_string()))
+    Err(CriticalError::Command(Rc::from(command)))
 }
 
 fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
