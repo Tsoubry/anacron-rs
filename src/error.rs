@@ -16,7 +16,7 @@ pub type ProcessResult<T> = Result<T, CriticalError>;
 pub enum CriticalError {
     Arg(Rc<str>),
     ArgParse,
-    Command(String),
+    Command(Rc<str>),
     CwdSave,
     EnvVarGetSet,
     ExeclRun,
@@ -27,7 +27,7 @@ pub enum CriticalError {
     SigAction,
     SigProcMask,
     SigSet,
-    TabFile(String),
+    TabFile(Rc<str>),
     TimestampParse(i64),
     TsDir(io::Error),
     TsFileChown(OsString),
