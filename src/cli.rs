@@ -1,4 +1,4 @@
-use std::env;
+use std::{env, rc::Rc};
 
 use argv::Iter;
 use getargs::{Opt, Options};
@@ -69,12 +69,10 @@ impl CliArgs<'_> {
                 Opt::Short('d') => cli_args.no_daemon = true,
                 Opt::Short('q') => cli_args.quiet = true,
                 Opt::Short('u') => cli_args.update_only = true,
-                Opt::Short('t') => {
-                    match opts.value() {
-                        Ok(value) => cli_args.anacrontab = value,
-                        Err(_) => return Err(CriticalError::Arg("for -t".to_string())), // usually an empty value
-                    }
-                }
+                Opt::Short('t') => match opts.value() {
+                    Ok(value) => cli_args.anacrontab = value,
+                    Err(_) => return Err(CriticalError::Arg(Rc::from("-t with no argument"))),
+                },
                 Opt::Short('V') => {
                     print_version();
                     cli_args.quick_exit = true;
@@ -85,7 +83,12 @@ impl CliArgs<'_> {
                         cli_args.spooldir = value;
                     }
                 }
-                _ => return Err(CriticalError::Arg(opt.to_string())),
+                Opt::Long(opt_string) => return Err(CriticalError::Arg(Rc::from(opt_string))),
+                Opt::Short(opt_char) => {
+                    return Err(CriticalError::Arg(Rc::from(format!(
+                        "unrecognized option: -{opt_char}"
+                    ))));
+                }
             }
         }
 

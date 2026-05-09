@@ -14,7 +14,7 @@ pub type ProcessResult<T> = Result<T, CriticalError>;
 
 #[derive(Debug)]
 pub enum CriticalError {
-    Arg(String),
+    Arg(Rc<str>),
     ArgParse,
     Command(String),
     CwdSave,
