@@ -209,17 +209,14 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 )]
 pub fn set_signal_handling() -> ProcessResult<()> {
     let mut ss: sigset_t = unsafe { mem::zeroed() };
-    let mut null: sigset_t = unsafe { mem::zeroed() };
+    let null: *mut sigset_t = ptr::null_mut();
 
     unsafe {
         check_c_error(sigemptyset(&raw mut ss), CriticalError::SigSet)?;
         check_c_error(sigaddset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
         check_c_error(sigaddset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
         check_c_error(sigaddset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
-        check_c_error(
-            sigprocmask(SIG_BLOCK, &raw const ss, &raw mut null),
-            CriticalError::SigProcMask,
-        )?;
+        check_c_error(sigprocmask(SIG_BLOCK, &raw const ss, null), CriticalError::SigProcMask)?;
     }
 
     setup_sig_handler(SIGALRM, handle_sigalrm as *const () as usize, ss, 0)?;
@@ -241,9 +238,9 @@ fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
 fn wait_signal() -> ProcessResult<()> {
     unsafe {
         let mut ss: sigset_t = mem::zeroed();
-        let null: sigset_t = mem::zeroed();
+        let null: *mut sigset_t = ptr::null_mut();
 
-        check_c_error(sigprocmask(0, &raw const null, &raw mut ss), CriticalError::SigProcMask)?;
+        check_c_error(sigprocmask(0, null, &raw mut ss), CriticalError::SigProcMask)?;
         check_c_error(sigdelset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
         check_c_error(sigdelset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
         check_c_error(sigdelset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
@@ -276,13 +273,10 @@ fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: 
     new.sa_mask = sigset;
     new.sa_flags = flags;
 
-    let mut old: sigaction = unsafe { mem::zeroed() };
+    let old: *mut sigaction = ptr::null_mut();
 
     unsafe {
-        check_c_error(
-            sigaction(signum, &raw const new, &raw mut old),
-            CriticalError::SigAction,
-        )?;
+        check_c_error(sigaction(signum, &raw const new, old), CriticalError::SigAction)?;
     }
 
     Ok(())
@@ -525,10 +519,10 @@ fn run_job(command: &str) -> ProcessResult<()> {
     // SAFETY: signal handling using libc
     unsafe {
         let mut old_sigmask: sigset_t = mem::zeroed(); // TODO: this needs to be set global somehow
-        let mut null: sigset_t = mem::zeroed();
+        let null: *mut sigset_t = ptr::null_mut();
 
         check_c_error(
-            sigprocmask(SIG_SETMASK, &raw mut old_sigmask, &raw mut null),
+            sigprocmask(SIG_SETMASK, &raw mut old_sigmask, null),
             CriticalError::SigProcMask,
         )?;
     }
@@ -542,11 +536,10 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
 #[allow(
     clippy::unwrap_used,
-    reason = "shell and arg1 are hardcoded cstring values and that can't fail"
+    reason = "shell and arg1 are hardcoded cstring values that can't fail"
 )]
 fn run_command(command: &str) -> ProcessResult<()> {
-    const NULL: *mut c_char = ptr::null_mut(); // FIXME: NOT mem::zeroed()?
-
+    const NULL: *mut c_char = ptr::null_mut();
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 

@@ -255,7 +255,7 @@ pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [Stri
 pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
     ENVIRONMENT_VARIABLES
         .set(env_vars)
-        .or(ProcessResult::Err(CriticalError::EnvVarGetSet))?;
+        .or(Err(CriticalError::EnvVarGetSet))?;
     Ok(())
 }
 

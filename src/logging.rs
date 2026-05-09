@@ -101,7 +101,7 @@ pub fn init_syslog() {
         },
     };
 
-    if let Err(error) = log::set_boxed_logger(Box::new(logger)) {
+    if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error));
     }
 }
