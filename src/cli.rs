@@ -78,11 +78,10 @@ impl CliArgs<'_> {
                     cli_args.quick_exit = true;
                 }
                 Opt::Short('T') => cli_args.testing_only = true,
-                Opt::Short('S') => {
-                    if let Ok(value) = opts.value() {
-                        cli_args.spooldir = value;
-                    }
-                }
+                Opt::Short('S') => match opts.value() {
+                    Ok(value) => cli_args.spooldir = value,
+                    Err(_) => return Err(CriticalError::Arg(Rc::from("-S with no argument"))),
+                },
                 Opt::Long(opt_string) => return Err(CriticalError::Arg(Rc::from(opt_string))),
                 Opt::Short(opt_char) => {
                     return Err(CriticalError::Arg(Rc::from(format!(
