@@ -460,12 +460,15 @@ mod tests {
     fn test_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
+        // SAFETY: a fixed seed is needed for determenistic random delay
+        unsafe { libc::srand(42) };
+
         let tab_result = parse_anacrontab("tests/anacrontab2", job_args);
         assert!(tab_result.is_ok());
 
         if let Ok((tab2, env_vars, complained)) = tab_result {
             assert!(set_environment_variables(env_vars).is_ok());
-            // assert_eq!(tab2.random_delay, Some(30)); // TODO: re-enabling should be possible with fixed seed
+            assert_eq!(tab2.random_delay, Some(1));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
             assert_eq!(tab2.preferred_hour, Some(10));
