@@ -155,13 +155,11 @@ pub fn seed_rng() {
     }
 }
 
-// TODO: fn fix_seed() { srand()} ...
-
-// It's not worth it to rely on the rand crate for calculating only a single random.
+// It's not worth the dependency to the rand crate for calculating only a single random.
 // TODO: unittest this
 #[allow(
     clippy::arithmetic_side_effects,
-    reason = "division by zero is impossible due to u32 + 1 and divisor can't be 0 either"
+    reason = "division by zero is impossible due to (u32 + 1), divisor can't be 0 either"
 )]
 pub fn get_unbiased_rand(max_in: u32) -> u32 {
     let max = i32::try_from(max_in).unwrap_or_default();
