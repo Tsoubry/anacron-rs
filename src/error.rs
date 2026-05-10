@@ -53,7 +53,7 @@ impl fmt::Display for CriticalError {
                 "An error occurred when trying to get or set environment variables. This should never happen!"
             ),
             Self::ExeclRun => write!(f, "execl() error"),
-            Self::FailedTests => write!(f, "Testing failed!"), // warning logs are already emitted
+            Self::FailedTests => write!(f, "Testing failed!"),
             Self::Fork => write!(f, "can't fork process!"),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
