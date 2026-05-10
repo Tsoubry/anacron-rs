@@ -61,7 +61,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn arrange_jobs(&mut self, cli_args: &CliArgs) -> ProcessResult<()> {
+    pub fn arrange_jobs(mut self, cli_args: &CliArgs) -> ProcessResult<Vec<Job>> {
         let mut idx = 0;
 
         while idx < self.jobs.len() {
@@ -90,7 +90,7 @@ impl Anacrontab {
 
         self.sort_jobs(cli_args.now);
 
-        Ok(())
+        Ok(self.jobs)
     }
 
     fn sort_jobs(&mut self, now: bool) {

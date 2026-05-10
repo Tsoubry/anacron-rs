@@ -55,11 +55,9 @@ fn run() -> ProcessResult<()> {
 
     ensure_utf8_locale();
 
-    let (mut unsorted_tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
+    let (unsorted_tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;
-    // TODO: I think I can simplify and only keep jobs from here onwards
-    unsorted_tab.arrange_jobs(&arguments)?;
-    let tab = unsorted_tab; // un-mut
+    let jobs = unsorted_tab.arrange_jobs(&arguments)?;
 
     if arguments.testing_only {
         if complained {
@@ -73,23 +71,23 @@ fn run() -> ProcessResult<()> {
     let current_seconds = get_current_seconds();
 
     if arguments.update_only {
-        fake_jobs(tab.jobs, arguments.spooldir, *current_seconds)?;
+        fake_jobs(jobs, arguments.spooldir, *current_seconds)?;
         return Ok(());
     }
 
-    let njobs = tab.jobs.len();
+    let njobs = jobs.len();
 
-    explain_intentions(&tab.jobs, arguments.now, arguments.serialize);
+    explain_intentions(&jobs, arguments.now, arguments.serialize);
 
     set_signal_handling()?;
 
     let mut running_jobs: usize = 0;
 
-    for job in &tab.jobs {
+    for job in &jobs {
         let till_secs = time_till(*current_seconds, job.delay, arguments.now);
         xsleep(
             till_secs,
-            &tab.jobs,
+            &jobs,
             &mut running_jobs,
             arguments.spooldir,
             year,
@@ -98,13 +96,13 @@ fn run() -> ProcessResult<()> {
         )?;
 
         if arguments.serialize {
-            wait_jobs(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
+            wait_jobs(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
         }
 
         launch_job(job, &mut running_jobs)?;
     }
 
-    wait_children(&tab.jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
+    wait_children(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
