@@ -16,13 +16,13 @@ use crate::{
     logging::{init_simplelog, init_syslog},
     ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
-        explain_intentions, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling, time_till,
-        wait_children, wait_jobs, xsleep,
+        explain_intentions, fake_jobs, launch_job, reset_sigproc, set_in_background, set_primary_pid,
+        set_signal_handling, time_till, wait_children, wait_jobs, xsleep,
     },
     tabfile::{parse_anacrontab, set_environment_variables},
 };
 
-fn main() -> AppResult<()> {
+fn main() -> AppResult {
     run().into()
 }
 
@@ -37,7 +37,7 @@ fn run() -> ProcessResult<()> {
 
     ensure_current_directory_save()?;
 
-    // TODO: if (sigprocmask(0, NULL, &old_sigmask)) die_e("sigset error");
+    reset_sigproc()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
         println!("Moving process to the background.");
