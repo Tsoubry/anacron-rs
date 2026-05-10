@@ -67,6 +67,7 @@ fn run() -> ProcessResult<()> {
 
     let (mut unsorted_tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;
+    // TODO: I think I can simplify and only keep jobs from here onwards
     unsorted_tab.arrange_jobs(&arguments)?;
     let tab = unsorted_tab; // un-mut
 
