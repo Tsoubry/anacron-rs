@@ -33,6 +33,7 @@ pub enum CriticalError {
     TsFileOpen(Rc<str>),
     TsFilePermissions(Rc<str>, io::Error),
     TsFileUpdate(Rc<str>),
+    WaitPid(Errno),
 }
 
 impl fmt::Display for CriticalError {
@@ -72,6 +73,7 @@ impl fmt::Display for CriticalError {
             CriticalError::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
             CriticalError::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path}: {err}"),
             CriticalError::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
+            CriticalError::WaitPid(errno) => write!(f, "waitpid() error: {errno}"),
         }?;
 
         if process::id() == get_primary_pid() {

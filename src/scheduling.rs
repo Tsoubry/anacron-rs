@@ -386,17 +386,13 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
     job_time.saturating_sub(start_sec)
 }
 
-#[expect(clippy::todo, reason = "Figure this out")]
-fn xwait(pid: Pid) -> Option<i32> {
+fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
     // Check if the child process has finished, returning its exit status if it has
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
-        Ok(WaitStatus::Exited(_, status)) => Some(status),
-        Ok(WaitStatus::Signaled(_, _signal, _)) => todo!(), // Some(-signal as i32),
-        Ok(_) => None,                                      // Still running
-        Err(err) => {
-            eprintln!("waitpid() error: {err}");
-            None
-        }
+        Ok(WaitStatus::Exited(_, status)) => Ok(Some(status)),
+        Ok(WaitStatus::Signaled(_, _signal, _)) => Ok(Some(1)),
+        Ok(_) => Ok(None), // Still running
+        Err(err) => Err(CriticalError::WaitPid(err)),
     }
 }
 
@@ -437,7 +433,7 @@ fn tend_children(
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array {
         if let Some(pid) = job.pid.get()
-            && let Some(status) = xwait(pid)
+            && let Some(status) = xwait(pid)?
         {
             tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
         }
@@ -456,12 +452,9 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
         )]
         let value = &unstripped_value[1..];
 
-        // Set the environmental variable
-        // This could be done with execve in run_job but then the place where it can fail is not here.
-
         // set_var can panic, so run checks before that
         if !key.is_empty() && !key.contains('\0') && !value.contains('\0') {
-            // SAFETY: This is safe to call in a single thread
+            // SAFETY: This is safe to call in a single thread.
             // Everything runs sequentially and env vars are read only at a later stage in run_job
             unsafe {
                 env::set_var(key, value);
@@ -473,7 +466,6 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
     Err(CriticalError::SetEnv)
 }
 
-/// Setup the environment for the job according to /etc/anacrontab.
 fn setup_env(job: &Job) -> ProcessResult<()> {
     for env in get_environment_variables(job.env_variables_stop_at)? {
         x_put_env(env.as_str())?;
@@ -485,6 +477,8 @@ fn setup_env(job: &Job) -> ProcessResult<()> {
 pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     let _hostname = unistd::gethostname().unwrap_or("unknown machine".into());
 
+    // Setup the environment for the job according to /etc/anacrontab.
+    // This could be done with execve in run_job but then the place where it can fail is not here.
     setup_env(job)?;
 
     // SAFETY: forking in order to start the job in another process.
