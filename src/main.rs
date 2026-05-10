@@ -65,9 +65,10 @@ fn run() -> ProcessResult<()> {
 
     ensure_utf8_locale();
 
-    let (mut tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
+    let (mut unsorted_tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
     set_environment_variables(env_vars)?;
-    tab.arrange_jobs(&arguments)?;
+    unsorted_tab.arrange_jobs(&arguments)?;
+    let tab = unsorted_tab; // un-mut
 
     if arguments.testing_only {
         if complained {

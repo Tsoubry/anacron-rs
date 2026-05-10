@@ -204,8 +204,7 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 
 #[allow(
     clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling requires a lot of unsafes. 
-    The exact same logic is used here as the original anacron."
+    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
 )]
 pub fn set_signal_handling() -> ProcessResult<()> {
     let mut ss: sigset_t = unsafe { mem::zeroed() };
@@ -232,8 +231,7 @@ fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
 
 #[allow(
     clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling requires a lot of unsafes. 
-    The exact same logic is used here as the original anacron."
+    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
 )]
 fn wait_signal() -> ProcessResult<()> {
     unsafe {
@@ -264,8 +262,7 @@ unsafe extern "C" fn handle_sigusr1(_unused: c_int) {
 
 #[allow(
     clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling requires a lot of unsafes. 
-    The exact same logic is used here as the original anacron."
+    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
 )]
 fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
     let mut new: sigaction = unsafe { mem::zeroed() };
