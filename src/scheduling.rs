@@ -289,7 +289,7 @@ pub fn wait_jobs(
 ) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal()?;
-        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
+        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed) {
@@ -310,10 +310,10 @@ pub fn wait_children(
 ) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal()?;
-        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
+        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
-        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
+        if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
         }
     }
@@ -321,7 +321,6 @@ pub fn wait_children(
     Ok(())
 }
 
-// check this one
 fn orderly_termination(
     job_array: &[Job],
     running_jobs: &mut usize,
@@ -331,14 +330,12 @@ fn orderly_termination(
     day_of_month: u32,
 ) -> ProcessResult<()> {
     debug!("Received SIGUSR1");
-
+    GOT_SIGUSR1.store(false, Ordering::Relaxed);
     wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
     debug!("Exited");
-
     Ok(())
 }
 
-// check this one
 pub fn xsleep(
     secs: i64,
     job_array: &[Job],
@@ -351,13 +348,14 @@ pub fn xsleep(
     if secs == 0 {
         return Ok(());
     }
+    // TODO: re-review this, and the alarm more specifically
     let start = SystemTime::now();
     while keep_waiting(start, secs) {
         wait_signal()?;
-        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
+        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
-        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) {
             orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
     }

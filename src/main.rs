@@ -61,6 +61,7 @@ fn run() -> ProcessResult<()> {
 
     if arguments.testing_only {
         if complained {
+            // warning logs are already emitted
             return Err(CriticalError::FailedTests);
         }
         return Ok(());
