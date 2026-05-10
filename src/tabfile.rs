@@ -54,8 +54,8 @@ pub struct Job {
 #[derive(Debug)]
 pub struct Anacrontab {
     pub jobs: Vec<Job>,
+    pub max_random_delay: Option<u32>,
     pub preferred_hour: Option<u32>,
-    pub random_delay: Option<u32>,
     pub start_hours: Option<u32>,
     pub start_hours_end: Option<u32>,
 }
@@ -120,7 +120,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
         match key {
             "RANDOM_DELAY" => {
                 if let Ok(parsed) = value.parse() {
-                    tab.random_delay = Some(get_unbiased_rand(parsed));
+                    tab.max_random_delay = Some(parsed);
                 } else {
                     return false;
                 }
@@ -151,7 +151,13 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     false
 }
 
-fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_variables_stop_at: usize) -> Option<Job> {
+fn parse_job(
+    line: &str,
+    tab_line: usize,
+    job_args: Option<&Vec<&str>>,
+    env_variables_stop_at: usize,
+    max_random_delay: Option<u32>,
+) -> Option<Job> {
     let mut split_job = line.split_whitespace();
 
     if let Some(period_raw) = split_job.next()
@@ -162,16 +168,18 @@ fn parse_job(line: &str, tab_line: usize, job_args: Option<&Vec<&str>>, env_vari
     {
         let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
-        if let Ok(delay) = delay_raw.parse() {
+        if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
             let arg_num = job_args
                 .as_ref()
                 .and_then(|jobs| jobs.iter().position(|i| *i == id_raw))
                 .and_then(|x| isize::try_from(x).ok())
                 .unwrap_or(-1);
 
+            let random_delay = get_unbiased_rand(max_random_delay.unwrap_or(0));
+
             return Some(Job {
                 period,
-                delay,
+                delay: parsed_delay.saturating_add(random_delay),
                 identifier: Rc::from(id_raw),
                 command: full_command,
                 pid: Cell::new(None),
@@ -190,7 +198,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
     let input = read_to_string(path).map_err(|_| CriticalError::TabFile(Rc::from(path)))?;
 
     let mut tab = Anacrontab {
-        random_delay: None,
+        max_random_delay: None,
         start_hours: None,
         start_hours_end: None,
         preferred_hour: None,
@@ -205,7 +213,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         .enumerate()
         .filter(|(_, line)| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|(idx, line)| {
-            if let Some(job) = parse_job(line, idx, job_args, env_variables.len()) {
+            if let Some(job) = parse_job(line, idx, job_args, env_variables.len(), tab.max_random_delay) {
                 tab.jobs.push(job);
                 return None;
             }
@@ -266,7 +274,7 @@ mod tests {
     #[test]
     fn test_sort_jobs() {
         let mut tab = Anacrontab {
-            random_delay: None,
+            max_random_delay: None,
             start_hours: None,
             start_hours_end: None,
             preferred_hour: None,
@@ -400,7 +408,7 @@ mod tests {
         let job_args: Option<&Vec<&str>> = None;
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, job_args, 0), result);
+            assert_eq!(parse_job(raw_job, 0, job_args, 0, Some(0)), result);
         }
     }
 
@@ -452,7 +460,7 @@ mod tests {
         let job_args: Option<&Vec<&str>> = Some(&vec!["other", "custom"]);
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, job_args, 0), result);
+            assert_eq!(parse_job(raw_job, 0, job_args, 0, Some(0)), result);
         }
     }
 
@@ -460,15 +468,12 @@ mod tests {
     fn test_anacrontab() {
         let job_args: Option<&Vec<&str>> = None;
 
-        // SAFETY: a fixed seed is needed for determenistic random delay
-        unsafe { libc::srand(42) };
-
         let tab_result = parse_anacrontab("tests/anacrontab2", job_args);
         assert!(tab_result.is_ok());
 
         if let Ok((tab2, env_vars, complained)) = tab_result {
             assert!(set_environment_variables(env_vars).is_ok());
-            assert_eq!(tab2.random_delay, Some(1));
+            assert_eq!(tab2.max_random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
             assert_eq!(tab2.preferred_hour, Some(10));
