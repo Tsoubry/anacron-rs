@@ -172,23 +172,11 @@ mod tests {
     }
 
     #[test]
-    fn test_days_last_month() {
-        let _ = days_last_month(); // Ensures function runs without panic
-    }
-
-    #[test]
-    fn test_days_this_month() {
-        let _ = days_this_month(); // Ensures function runs without panic
-    }
-
-    #[test]
-    fn test_days_last_year() {
-        let _ = days_last_year(); // Ensures function runs without panic
-    }
-
-    #[test]
-    fn test_days_this_year() {
-        let _ = days_this_year(); // Ensures function runs without panic
+    fn test_function_panics() {
+        for function in [days_last_month, days_this_month, days_last_year, days_this_year] {
+            let result = std::panic::catch_unwind(|| function());
+            assert!(result.is_ok());
+        }
     }
 
     #[test]
