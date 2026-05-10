@@ -12,7 +12,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use libc::srand;
+use libc::{rand, srand};
 use log::warn;
 use nix::{
     fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
@@ -155,14 +155,23 @@ pub fn seed_rng() {
     }
 }
 
-// It's not worth it to rely on the rand crate for only 1 calculating a single random.
-// fn unbiased_rand(max: i64) -> i64 {
-//     let divisor = (libc::RAND_MAX as i64) / (max + 1);
+// TODO: fn fix_seed() { srand()} ...
 
-//     loop {
-//         let rn = unsafe { libc::random() as i64 } / divisor;
-//         if rn <= max {
-//             return rn;
-//         }
-//     }
-// }
+// It's not worth it to rely on the rand crate for calculating only a single random.
+// TODO: unittest this
+#[allow(
+    clippy::arithmetic_side_effects,
+    reason = "division by zero is impossible due to u32 + 1 and divisor can't be 0 either"
+)]
+pub fn get_unbiased_rand(max_in: u32) -> u32 {
+    let max = i32::try_from(max_in).unwrap_or_default();
+    let divisor = libc::RAND_MAX / max.saturating_add(1);
+
+    loop {
+        // SAFETY: generate a random number with libc
+        let random_number = unsafe { rand() } / divisor;
+        if random_number <= max {
+            return random_number.cast_unsigned();
+        }
+    }
+}
