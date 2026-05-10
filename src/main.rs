@@ -6,21 +6,15 @@ mod ops;
 mod scheduling;
 mod tabfile;
 
-use std::{
-    process,
-    time::{SystemTime, UNIX_EPOCH},
-};
-
 use log::info;
 use nix::unistd::daemon;
-use rand::{SeedableRng as _, rngs::SmallRng};
 
 use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
     logging::{init_simplelog, init_syslog},
-    ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale},
+    ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, set_in_background, set_primary_pid, set_signal_handling, time_till,
         wait_children, wait_jobs, xsleep,
@@ -33,11 +27,7 @@ fn main() -> AppResult<()> {
 }
 
 fn run() -> ProcessResult<()> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-
-    let _rng = SmallRng::seed_from_u64(
-        u64::from(process::id()).saturating_add(u64::try_from(now.as_nanos()).unwrap_or(u64::MIN)),
-    );
+    seed_rng();
 
     let arguments = CliArgs::parse(argv::iter())?;
 

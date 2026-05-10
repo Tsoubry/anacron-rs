@@ -7,9 +7,12 @@ use std::{
         io::OwnedFd,
     },
     path::{Path, PathBuf},
+    process,
     rc::Rc,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
+use libc::srand;
 use log::warn;
 use nix::{
     fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
@@ -133,3 +136,33 @@ pub fn ensure_current_directory_save() -> ProcessResult<()> {
 
     Ok(())
 }
+
+pub fn seed_rng() {
+    let now_micros = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros();
+
+    let pid = u128::from(process::id());
+
+    let safe_seed_mod: u32 = (pid.saturating_add(now_micros) % 4_294_967_291) // Highest prime number below u32::MAX
+        .try_into()
+        .unwrap_or(u32::MIN);
+
+    // SAFETY: init rng for libc randoms with a safe seed
+    unsafe {
+        srand(safe_seed_mod);
+    }
+}
+
+// It's not worth it to rely on the rand crate for only 1 calculating a single random.
+// fn unbiased_rand(max: i64) -> i64 {
+//     let divisor = (libc::RAND_MAX as i64) / (max + 1);
+
+//     loop {
+//         let rn = unsafe { libc::random() as i64 } / divisor;
+//         if rn <= max {
+//             return rn;
+//         }
+//     }
+// }
