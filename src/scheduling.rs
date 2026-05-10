@@ -32,6 +32,7 @@ use crate::{
     tabfile::{Job, Period, get_environment_variables},
 };
 
+// TODO: check if nix can't be used instead of some of the unsafe libc functions
 // TODO: in background and log_enabled should probably be merged in 1 signal to enable the logger
 
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
