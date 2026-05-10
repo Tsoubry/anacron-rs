@@ -7,7 +7,7 @@ mod scheduling;
 mod tabfile;
 
 use log::info;
-use nix::unistd::daemon;
+use nix::unistd::{daemon, setsid};
 
 use crate::{
     cli::CliArgs,
@@ -44,7 +44,7 @@ fn run() -> ProcessResult<()> {
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         init_syslog();
         set_primary_pid();
-        // TODO: this: if (setsid() == -1) die_e("setsid() error");
+        let _ = setsid().map_err(|_| CriticalError::SetSid)?;
         set_in_background(true);
     } else {
         init_simplelog();
