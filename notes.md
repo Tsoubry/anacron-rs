@@ -63,6 +63,9 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 - No Sendmail functionality. I thought it was stupid and an old construct.
 It was also mingled together with the actual job running code.
 - Binary sizes + reasons.
+- Code size:
+  - Anacron: ~ 2100 lines
+  - Anacron-rs: ~ 1700 lines
 
 ## Fuzzing
 

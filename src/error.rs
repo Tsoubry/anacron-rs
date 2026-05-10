@@ -90,12 +90,12 @@ impl From<io::Error> for CriticalError {
     }
 }
 
-pub struct AppResult<T>(ProcessResult<T>);
+pub struct AppResult(ProcessResult<()>);
 
-impl<T> Termination for AppResult<T> {
+impl Termination for AppResult {
     fn report(self) -> ExitCode {
         match self.0 {
-            Ok(_) => ExitCode::SUCCESS,
+            Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("{err}");
                 ExitCode::FAILURE
@@ -104,8 +104,8 @@ impl<T> Termination for AppResult<T> {
     }
 }
 
-impl<T> From<ProcessResult<T>> for AppResult<T> {
-    fn from(value: ProcessResult<T>) -> Self {
+impl From<ProcessResult<()>> for AppResult {
+    fn from(value: ProcessResult<()>) -> Self {
         Self(value)
     }
 }

@@ -508,6 +508,21 @@ pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::undocumented_unsafe_blocks,
+    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
+)]
+pub fn reset_sigproc() -> ProcessResult<()> {
+    let null: *mut sigset_t = ptr::null_mut();
+
+    unsafe {
+        let mut old_sigmask: sigset_t = mem::zeroed();
+        check_c_error(sigprocmask(0, null, &raw mut old_sigmask), CriticalError::SigSet)?;
+    }
+
+    Ok(())
+}
+
 fn run_job(command: &str) -> ProcessResult<()> {
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRoot);
