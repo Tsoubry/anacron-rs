@@ -31,7 +31,7 @@ impl TryFrom<&str> for Period {
             "@daily" => Ok(Period::Daily),
             "@weekly" => Ok(Period::Weekly),
             "@monthly" => Ok(Period::Monthly),
-            "@yearly" => Ok(Period::Yearly),
+            "@yearly" | "@annually" | "@annualy" => Ok(Period::Yearly), // include backwards compat misspelling
             _ => str.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
         }
     }

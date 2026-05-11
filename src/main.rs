@@ -85,7 +85,7 @@ fn run() -> ProcessResult<()> {
 
     for job in &jobs {
         let till_secs = time_till(*current_seconds, job.delay, arguments.now);
-        xsleep(
+        if xsleep(
             till_secs,
             &jobs,
             &mut running_jobs,
@@ -93,10 +93,12 @@ fn run() -> ProcessResult<()> {
             year,
             month,
             day,
-        )?;
+        )? {
+            return Ok(());
+        }
 
-        if arguments.serialize {
-            wait_jobs(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)? {
+            return Ok(());
         }
 
         launch_job(job, &mut running_jobs)?;
