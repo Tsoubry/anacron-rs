@@ -58,6 +58,10 @@ However due to how exec functions work they never return in case of successful e
 So Rust never even reaches that error.
 Extremely weird. Makes it very hard/impossible to do correct and consistent error handling.
 
+### Signal Handling
+
+- Signal handling mainly for receiving information back from the job that runs as a child process back to the parent.
+
 ## Differences with the Original Anacron
 
 - No Sendmail functionality. I thought it was stupid and an old construct.
