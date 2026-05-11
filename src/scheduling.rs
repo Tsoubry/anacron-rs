@@ -153,8 +153,8 @@ pub fn consider_job(
     }
 }
 
-pub fn set_in_background(in_bg: bool) {
-    IN_BACKGROUND.store(in_bg, Ordering::Relaxed);
+pub fn set_in_background() {
+    IN_BACKGROUND.store(true, Ordering::Relaxed);
 }
 
 // TODO: use this function again
@@ -485,7 +485,7 @@ pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     unsafe {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
-                set_in_background(true);
+                set_in_background();
                 run_job(&job.command)?;
                 return Ok(());
             }
