@@ -12,7 +12,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use libc::{rand, srand};
+use libc::{RAND_MAX, rand, srand};
 use log::warn;
 use nix::{
     fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
@@ -156,14 +156,13 @@ pub fn seed_rng() {
 }
 
 // It's not worth the dependency to the rand crate for calculating only a single random.
-// TODO: unittest this
 #[allow(
     clippy::arithmetic_side_effects,
     reason = "division by zero is impossible due to (u32 + 1), divisor can't be 0 either"
 )]
 pub fn get_unbiased_rand(max_in: u32) -> u32 {
     let max = i32::try_from(max_in).unwrap_or_default();
-    let divisor = libc::RAND_MAX / max.saturating_add(1);
+    let divisor = RAND_MAX / max.saturating_add(1);
 
     loop {
         // SAFETY: generate a random number with libc
@@ -171,5 +170,27 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
         if random_number <= max {
             return random_number.cast_unsigned();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_unbiased_rand() {
+        // SAFETY: libc srand for keeping a fixed seed
+        unsafe {
+            srand(42);
+        }
+
+        let max_in = 30;
+
+        assert_eq!(get_unbiased_rand(max_in), 1);
+        assert_eq!(get_unbiased_rand(max_in), 10);
+
+        (0..100)
+            .into_iter()
+            .for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
     }
 }
