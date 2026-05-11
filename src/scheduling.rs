@@ -4,7 +4,10 @@ use std::{
     os::raw::{c_char, c_int},
     process, ptr,
     rc::Rc,
-    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, AtomicU32, Ordering},
+    },
     time::SystemTime,
 };
 
@@ -29,6 +32,8 @@ use crate::{
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{Job, Period, get_environment_variables},
 };
+
+static OLD_SIGMASK: OnceLock<SigSet> = OnceLock::new();
 
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
@@ -472,11 +477,20 @@ pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
+)]
 pub fn reset_sigproc() -> ProcessResult<()> {
-    // TODO: global old_sigmask?
     let mut old_sigmask = SigSet::empty();
 
-    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut old_sigmask)).map_err(|_| CriticalError::SigSet)
+    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut old_sigmask)).map_err(|_| CriticalError::SigSet)?;
+
+    OLD_SIGMASK
+        .set(old_sigmask)
+        .expect("Can't set old_sigmask, this should never happen!");
+
+    Ok(())
 }
 
 fn run_job(command: &str) -> ProcessResult<()> {
@@ -484,9 +498,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::NavigateRoot);
     }
 
-    let old_sigmask = SigSet::empty(); // TODO: this needs to be set global somehow
-
-    sigprocmask(SigmaskHow::SIG_SETMASK, Some(&old_sigmask), None).map_err(|_| CriticalError::SigProcMask)?;
+    sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)?;
 
     disable_log();
 
