@@ -45,7 +45,7 @@ fn run() -> ProcessResult<()> {
         init_syslog();
         set_primary_pid();
         let _ = setsid().map_err(|_| CriticalError::SetSid)?;
-        set_in_background(true);
+        set_in_background();
     } else {
         init_simplelog();
         set_primary_pid();
