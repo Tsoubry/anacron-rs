@@ -1,7 +1,6 @@
 use std::{
     env,
     ffi::CString,
-    mem,
     os::raw::{c_char, c_int},
     process, ptr,
     rc::Rc,
@@ -10,14 +9,10 @@ use std::{
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
-use libc::{
-    SA_NOCLDSTOP, SIG_BLOCK, SIG_SETMASK, SIGALRM, SIGCHLD, SIGUSR1, sigaction, sigaddset, sigdelset, sigemptyset,
-    sigprocmask, sigset_t, sigsuspend,
-};
 use log::{debug, info};
 use nix::{
     sys::{
-        signal::{self, SigSet, SigmaskHow},
+        signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
         wait::{WaitPidFlag, WaitStatus, waitpid},
     },
     unistd::{self, ForkResult, Pid, chdir, fork},
@@ -34,8 +29,6 @@ use crate::{
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{Job, Period, get_environment_variables},
 };
-
-// TODO: check if nix can't be used instead of some of the unsafe libc functions
 
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
@@ -195,79 +188,66 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     }
 }
 
-#[allow(
-    clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
-)]
 pub fn set_signal_handling() -> ProcessResult<()> {
-    let mut ss: sigset_t = unsafe { mem::zeroed() };
-    let null: *mut sigset_t = ptr::null_mut();
+    let mut ss = SigSet::empty();
 
-    unsafe {
-        check_c_error(sigemptyset(&raw mut ss), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
-        check_c_error(sigaddset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
-        check_c_error(sigprocmask(SIG_BLOCK, &raw const ss, null), CriticalError::SigProcMask)?;
-    }
+    ss.clear();
+    ss.add(Signal::SIGALRM);
+    ss.add(Signal::SIGCHLD);
+    ss.add(Signal::SIGUSR1);
+    sigprocmask(SigmaskHow::SIG_BLOCK, Some(&ss), None).map_err(|_| CriticalError::SigProcMask)?;
 
-    setup_sig_handler(SIGALRM, handle_sigalrm as *const () as usize, ss, 0)?;
-    setup_sig_handler(SIGCHLD, handle_sigchld as *const () as usize, ss, SA_NOCLDSTOP)?;
-    setup_sig_handler(SIGUSR1, handle_sigusr1 as *const () as usize, ss, 0)?;
+    setup_sig_handler(
+        Signal::SIGALRM,
+        SigHandler::Handler(handle_sigalrm),
+        ss,
+        SaFlags::empty(),
+    )?;
+    setup_sig_handler(
+        Signal::SIGCHLD,
+        SigHandler::Handler(handle_sigchld),
+        ss,
+        SaFlags::SA_NOCLDSTOP,
+    )?;
+    setup_sig_handler(
+        Signal::SIGUSR1,
+        SigHandler::Handler(handle_sigusr1),
+        ss,
+        SaFlags::empty(),
+    )?;
 
     Ok(())
 }
 
-fn check_c_error(ret: c_int, throw_err: CriticalError) -> ProcessResult<()> {
-    if ret == -1 { Err(throw_err) } else { Ok(()) }
-}
-
-#[allow(
-    clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
-)]
 fn wait_signal() -> ProcessResult<()> {
-    unsafe {
-        let mut ss: sigset_t = mem::zeroed();
-        let null: *mut sigset_t = ptr::null_mut();
+    let mut ss = SigSet::empty();
 
-        check_c_error(sigprocmask(0, null, &raw mut ss), CriticalError::SigProcMask)?;
-        check_c_error(sigdelset(&raw mut ss, SIGALRM), CriticalError::SigSet)?;
-        check_c_error(sigdelset(&raw mut ss, SIGCHLD), CriticalError::SigSet)?;
-        check_c_error(sigdelset(&raw mut ss, SIGUSR1), CriticalError::SigSet)?;
-        let _ = sigsuspend(&raw const ss);
-    };
+    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut ss)).map_err(|_| CriticalError::SigProcMask)?;
+    ss.remove(Signal::SIGALRM);
+    ss.remove(Signal::SIGCHLD);
+    ss.remove(Signal::SIGUSR1);
+    ss.suspend().map_err(|_| CriticalError::SigSet)?;
 
     Ok(())
 }
 
-unsafe extern "C" fn handle_sigalrm(_unused: c_int) {
+extern "C" fn handle_sigalrm(_unused: c_int) {
     GOT_SIGALRM.store(true, Ordering::Relaxed);
 }
 
-unsafe extern "C" fn handle_sigchld(_unused: c_int) {
+extern "C" fn handle_sigchld(_unused: c_int) {
     GOT_SIGCHLD.store(true, Ordering::Relaxed);
 }
 
-unsafe extern "C" fn handle_sigusr1(_unused: c_int) {
+extern "C" fn handle_sigusr1(_unused: c_int) {
     GOT_SIGUSR1.store(true, Ordering::Relaxed);
 }
 
-#[allow(
-    clippy::undocumented_unsafe_blocks,
-    reason = "Using libc for all signal handling with the exact same logic as the original anacron."
-)]
-fn setup_sig_handler(signum: c_int, sig_handle: usize, sigset: sigset_t, flags: i32) -> ProcessResult<()> {
-    let mut new: sigaction = unsafe { mem::zeroed() };
-    new.sa_sigaction = sig_handle;
-    new.sa_mask = sigset;
-    new.sa_flags = flags;
+fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags: SaFlags) -> ProcessResult<()> {
+    let new = SigAction::new(handler, flags, sigset);
 
-    let old: *mut sigaction = ptr::null_mut();
-
-    unsafe {
-        check_c_error(sigaction(signum, &raw const new, old), CriticalError::SigAction)?;
-    }
+    // SAFETY: signal handling is the same as the original anacron
+    let _ = unsafe { sigaction(signum, &new) }.map_err(|_| CriticalError::SigAction)?;
 
     Ok(())
 }
@@ -496,7 +476,7 @@ pub fn reset_sigproc() -> ProcessResult<()> {
     // TODO: global old_sigmask?
     let mut old_sigmask = SigSet::empty();
 
-    signal::sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut old_sigmask)).map_err(|_| CriticalError::SigSet)
+    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut old_sigmask)).map_err(|_| CriticalError::SigSet)
 }
 
 fn run_job(command: &str) -> ProcessResult<()> {
@@ -504,16 +484,9 @@ fn run_job(command: &str) -> ProcessResult<()> {
         return Err(CriticalError::NavigateRoot);
     }
 
-    // SAFETY: signal handling using libc
-    unsafe {
-        let mut old_sigmask: sigset_t = mem::zeroed(); // TODO: this needs to be set global somehow
-        let null: *mut sigset_t = ptr::null_mut();
+    let old_sigmask = SigSet::empty(); // TODO: this needs to be set global somehow
 
-        check_c_error(
-            sigprocmask(SIG_SETMASK, &raw mut old_sigmask, null),
-            CriticalError::SigProcMask,
-        )?;
-    }
+    sigprocmask(SigmaskHow::SIG_SETMASK, Some(&old_sigmask), None).map_err(|_| CriticalError::SigProcMask)?;
 
     disable_log();
 
