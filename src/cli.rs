@@ -65,7 +65,10 @@ impl CliArgs<'_> {
                 }
                 Opt::Short('s') => cli_args.serialize = true,
                 Opt::Short('f') => cli_args.force = true,
-                Opt::Short('n') => cli_args.now = true,
+                Opt::Short('n') => {
+                    cli_args.now = true;
+                    cli_args.serialize = true;
+                }
                 Opt::Short('d') => cli_args.no_daemon = true,
                 Opt::Short('q') => cli_args.quiet = true,
                 Opt::Short('u') => cli_args.update_only = true,

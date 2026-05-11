@@ -41,6 +41,8 @@ static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
 static GOT_SIGCHLD: AtomicBool = AtomicBool::new(false);
 static GOT_SIGUSR1: AtomicBool = AtomicBool::new(false);
 
+type Exit = bool;
+
 pub fn consider_job(
     job: &Job,
     cli_args: &CliArgs,
@@ -264,18 +266,20 @@ pub fn wait_jobs(
     year: i32,
     month: u32,
     day_of_month: u32,
-) -> ProcessResult<()> {
+) -> ProcessResult<Exit> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed) {
-            orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+        if GOT_SIGUSR1.load(Ordering::Relaxed)
+            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
+        {
+            return Ok(true);
         }
     }
 
-    Ok(())
+    Ok(false)
 }
 
 pub fn wait_children(
@@ -306,12 +310,12 @@ fn orderly_termination(
     year: i32,
     month: u32,
     day_of_month: u32,
-) -> ProcessResult<()> {
+) -> ProcessResult<Exit> {
     debug!("Received SIGUSR1");
     GOT_SIGUSR1.store(false, Ordering::Relaxed);
     wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
     debug!("Exited");
-    Ok(())
+    Ok(true)
 }
 
 pub fn xsleep(
@@ -322,24 +326,27 @@ pub fn xsleep(
     year: i32,
     month: u32,
     day_of_month: u32,
-) -> ProcessResult<()> {
+) -> ProcessResult<Exit> {
     if secs == 0 {
-        return Ok(());
+        return Ok(false);
     }
     // TODO: re-review this, and the alarm more specifically
+    // Call alarm()!
     let start = SystemTime::now();
     while keep_waiting(start, secs) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed) {
-            orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+        if GOT_SIGUSR1.load(Ordering::Relaxed)
+            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
+        {
+            return Ok(true);
         }
     }
     GOT_SIGALRM.store(false, Ordering::Relaxed);
 
-    Ok(())
+    Ok(false)
 }
 
 fn keep_waiting(start: SystemTime, secs: i64) -> bool {
@@ -384,7 +391,8 @@ fn tend_job(
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
-    // TODO: Most of this is not accurate, and status/signals should be returned correctly (e.g. not 1 for a signal kill)
+    // TODO: Most of this is not accurate, and status/signals should be returned correctly (e.g. not 1 for a signal
+    // kill)
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),

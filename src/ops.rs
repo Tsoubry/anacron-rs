@@ -29,9 +29,10 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
     let path = build_path(spooldir, &Rc::clone(&ident));
 
     let file = OpenOptions::new()
+        .create(true)
         .read(true)
         .write(true)
-        .truncate(true)
+        .truncate(false)
         .mode(0o600)
         .open(&path)
         .map_err(|_| CriticalError::TsFileOpen(ident))?;
