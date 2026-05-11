@@ -384,7 +384,7 @@ fn tend_job(
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
-    // TODO: Most of this is not correct, status is handled completely different.
+    // TODO: Most of this is not accurate, and status/signals should be returned correctly (e.g. not 1 for a signal kill)
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
