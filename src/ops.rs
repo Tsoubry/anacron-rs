@@ -65,7 +65,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
     Ok(fd)
 }
 
-/// Attempts to put an exclusive `fcntl()` lock on file `fd`.
+// Attempts to put an exclusive `fcntl()` lock on file `fd`.
 pub fn lock_file(fd: OwnedFd) -> bool {
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
@@ -125,9 +125,9 @@ pub fn ensure_utf8_locale() {
     warn!("Non-UTF-8 locale detected. Note that for all parsing tasks UTF-8 is expected!");
 }
 
-/// Test we can get a file descriptor for the current directory
-/// in order to safely get back to it later on.
-/// This was implemented by the original anacron.
+// Test we can get a file descriptor for the current directory
+// in order to safely get back to it later on.
+// This was implemented by the original anacron.
 pub fn ensure_current_directory_save() -> ProcessResult<()> {
     let _ = OpenOptions::new()
         .read(true)
