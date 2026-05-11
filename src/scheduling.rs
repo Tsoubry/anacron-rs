@@ -33,9 +33,7 @@ use crate::{
 };
 
 // TODO: check if nix can't be used instead of some of the unsafe libc functions
-// TODO: in background and log_enabled should probably be merged in 1 signal to enable the logger
 
-static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
 
 static GOT_SIGALRM: AtomicBool = AtomicBool::new(false);
@@ -152,15 +150,6 @@ pub fn consider_job(
         Ok(false)
     }
 }
-
-pub fn set_in_background() {
-    IN_BACKGROUND.store(true, Ordering::Relaxed);
-}
-
-// TODO: use this function again
-// pub fn get_is_in_background() -> bool {
-//     IN_BACKGROUND.load(Ordering::Relaxed)
-// }
 
 pub fn set_primary_pid() {
     PRIMARY_PID.store(process::id(), Ordering::Relaxed);
@@ -485,7 +474,6 @@ pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
     unsafe {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
-                set_in_background();
                 run_job(&job.command)?;
                 return Ok(());
             }
