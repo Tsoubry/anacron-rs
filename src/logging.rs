@@ -11,6 +11,10 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
+// The logger is implemented in a slightly different way as the original anacron.
+// There is either a simplelogger (printing to stdout/stderr) or the syslogger.
+// The in_background variable was removed.
+
 // Note: I choose to have a fixed, hardcoded value for my logging,
 // based on whether it was compiled with debug or release.
 cfg_select! {
@@ -22,7 +26,7 @@ cfg_select! {
     }
 }
 
-static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
+pub static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
 
 static LOGGER: SimpleLogger = SimpleLogger;
 
@@ -70,7 +74,6 @@ impl Log for Logger3164 {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            // TODO: && !get_is_in_background()
             let message = format!("{}", record.args());
             let mut logger = self.logger.lock().expect("Can't acquire mutex for logger!");
             match record.level() {
