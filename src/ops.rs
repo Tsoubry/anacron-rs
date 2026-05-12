@@ -12,10 +12,11 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use libc::{RAND_MAX, rand, srand};
+use libc::{F_WRLCK, RAND_MAX, SEEK_SET, rand, srand};
 use log::warn;
 use nix::{
-    fcntl::{FcntlArg, FdFlag, Flock, FlockArg, fcntl},
+    errno::Errno,
+    fcntl::{FcntlArg, FdFlag, fcntl},
     unistd::{fchown, getgid, getuid},
 };
 
@@ -67,9 +68,24 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 }
 
 // Attempts to put an exclusive `fcntl()` lock on file `fd`.
-pub fn lock_file(fd: OwnedFd) -> bool {
-    // TODO: double check this is fcntl and not BSD flock!
-    Flock::lock(fd, FlockArg::LockExclusive).is_ok()
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "safe downcast for low numbered flock args"
+)]
+pub fn lock_file(fd: OwnedFd) -> ProcessResult<bool> {
+    let flock = libc::flock {
+        l_type: F_WRLCK as i16,
+        l_start: 0,
+        l_whence: SEEK_SET as i16,
+        l_len: 0,
+        l_pid: process::id().cast_signed(),
+    };
+
+    match fcntl(fd, FcntlArg::F_SETLK(&flock)) {
+        Ok(_) => Ok(true),
+        Err(errno) if errno != Errno::EACCES && errno != Errno::EAGAIN => Err(CriticalError::Fcntl),
+        Err(_) => Ok(false),
+    }
 }
 
 pub fn update_timestamp_file(
