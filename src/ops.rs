@@ -126,18 +126,6 @@ pub fn ensure_utf8_locale() {
     warn!("Non-UTF-8 locale detected. Note that for all parsing tasks UTF-8 is expected!");
 }
 
-// Test we can get a file descriptor for the current directory
-// in order to safely get back to it later on.
-// This was implemented by the original anacron.
-pub fn ensure_current_directory_save() -> ProcessResult<()> {
-    let _ = OpenOptions::new()
-        .read(true)
-        .open(".")
-        .map_err(|_| CriticalError::CwdSave)?;
-
-    Ok(())
-}
-
 pub fn seed_rng() {
     let now_micros = SystemTime::now()
         .duration_since(UNIX_EPOCH)
