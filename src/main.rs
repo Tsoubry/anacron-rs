@@ -14,7 +14,7 @@ use crate::{
     error::{AppResult, CriticalError, ProcessResult},
     gregor::{get_current_seconds, record_start_date},
     logging::{init_simplelog, init_syslog},
-    ops::{ensure_current_directory_save, ensure_spool_dir, ensure_utf8_locale, seed_rng},
+    ops::{ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, reset_sigproc, set_primary_pid, set_signal_handling, time_till,
         wait_children, wait_jobs, xsleep,
@@ -34,8 +34,6 @@ fn run() -> ProcessResult<()> {
     if arguments.quick_exit {
         return Ok(());
     }
-
-    ensure_current_directory_save()?;
 
     reset_sigproc()?;
 
