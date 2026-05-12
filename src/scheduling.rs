@@ -147,7 +147,7 @@ pub fn consider_job(
     }
 
     // no! try to grab the lock
-    if lock_file(fd) {
+    if lock_file(fd)? {
         Ok(true)
     } else {
         info!("Job `{}' locked by another anacron - skipping", job.identifier);
