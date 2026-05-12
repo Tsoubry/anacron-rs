@@ -56,21 +56,12 @@ pub fn consider_job(
     if let Ok(buf) = read_timestamp_file(&fd)
         && !cli_args.force
     {
-        // TODO: fix this, uses ascii and more. + add tests
-        let day_number = {
-            if let Ok(year_bytes) = buf[0..4].try_into()
-                && let Ok(month_bytes) = buf[4..6].try_into()
-                && let Ok(day_of_month_bytes) = buf[6..8].try_into()
-            {
-                day_num(
-                    i32::from_le_bytes(year_bytes),
-                    i32::from_le_bytes(month_bytes),
-                    i32::from_le_bytes(day_of_month_bytes),
-                )
-            } else {
-                0
-            }
-        };
+        let digit = |b: u8| (b - b'0') as i32;
+        let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
+        let month = digit(buf[4]) * 10 + digit(buf[5]);
+        let day = digit(buf[6]) * 10 + digit(buf[7]);
+
+        let day_number = day_num(year, month, day);
 
         let day_delta = get_current_days().saturating_sub(day_number);
 
