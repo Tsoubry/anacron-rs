@@ -71,8 +71,6 @@ impl Anacrontab {
             )]
             let job = &self.jobs[idx];
 
-            // TODO: arrange_jobs logic inverted — removes runnable jobs
-            // + never calls consider_job with no CLI args, check the * argument
             if job.arg_num != -1
                 && (cli_args.update_only
                     || cli_args.testing_only
@@ -84,9 +82,9 @@ impl Anacrontab {
                         self.start_hours_end,
                     )?)
             {
-                let _ = self.jobs.swap_remove(idx);
-            } else {
                 idx = idx.saturating_add(1);
+            } else {
+                let _ = self.jobs.swap_remove(idx);
             }
         }
 
@@ -174,11 +172,16 @@ fn parse_job(
         let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
         if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
-            let arg_num = job_args
-                .as_ref()
-                .and_then(|jobs| jobs.iter().position(|i| *i == id_raw))
-                .and_then(|x| isize::try_from(x).ok())
-                .unwrap_or(-1);
+            // TODO: maybe instead make arg_num Optional instead of confusing -1, 0 that is used in filtering in
+            // arrange_jobs
+            let arg_num = match job_args {
+                Some(jobs) => jobs
+                    .iter()
+                    .position(|i| *i == id_raw)
+                    .and_then(|x| isize::try_from(x).ok())
+                    .unwrap_or(-1),
+                None => 0, // No job args is equal to "*", so include all jobs with the same priority 0
+            };
 
             let random_delay = get_unbiased_rand(max_random_delay.unwrap_or(0));
 
@@ -290,7 +293,7 @@ mod tests {
                     identifier: Rc::from("job3"),
                     command: String::from("command3"),
                     pid: Cell::new(None),
-                    arg_num: -1,
+                    arg_num: 0,
                     tab_line: 2,
                     env_variables_stop_at: 0,
                 },
@@ -300,7 +303,7 @@ mod tests {
                     identifier: Rc::from("job1"),
                     command: String::from("command1"),
                     pid: Cell::new(None),
-                    arg_num: -1,
+                    arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
                 },
@@ -310,7 +313,7 @@ mod tests {
                     identifier: Rc::from("job2"),
                     command: String::from("command2"),
                     pid: Cell::new(None),
-                    arg_num: -1,
+                    arg_num: 0,
                     tab_line: 1,
                     env_variables_stop_at: 0,
                 },
@@ -389,7 +392,7 @@ mod tests {
                     identifier: Rc::from("cron.weekly"),
                     command: String::from("run-parts --report /etc/cron.weekly"),
                     pid: Cell::new(None),
-                    arg_num: -1,
+                    arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
                 }),
@@ -402,7 +405,7 @@ mod tests {
                     identifier: Rc::from("cron.monthly"),
                     command: String::from("run-parts --report /etc/cron.monthly"),
                     pid: Cell::new(None),
-                    arg_num: -1,
+                    arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
                 }),
