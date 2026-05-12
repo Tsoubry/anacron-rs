@@ -84,7 +84,7 @@ fn run() -> ProcessResult<()> {
     let mut running_jobs: usize = 0;
 
     for job in &jobs {
-        let till_secs = time_till(*current_seconds, job.delay, arguments.now);
+        let till_secs = time_till(*current_seconds, job.delay, arguments.now, &job.identifier);
         if xsleep(
             till_secs,
             &jobs,
