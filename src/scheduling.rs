@@ -18,7 +18,7 @@ use nix::{
         signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
         wait::{WaitPidFlag, WaitStatus, waitpid},
     },
-    unistd::{self, ForkResult, Pid, chdir, fork},
+    unistd::{self, ForkResult, Pid, alarm, chdir, fork},
 };
 
 use crate::{
@@ -331,8 +331,9 @@ pub fn xsleep(
     if secs == 0 {
         return Ok(false);
     }
-    // TODO: re-review this, and the alarm more specifically
-    // Call alarm()!
+    // TODO: consider using u32 for secs
+    let _ = alarm::set(u32::try_from(secs).unwrap_or(u32::MAX));
+    // TODO: clean rest of this up, make same as original function
     let start = SystemTime::now();
     while keep_waiting(start, secs) {
         wait_signal()?;

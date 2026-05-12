@@ -68,6 +68,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 
 // Attempts to put an exclusive `fcntl()` lock on file `fd`.
 pub fn lock_file(fd: OwnedFd) -> bool {
+    // TODO: double check this is fcntl and not BSD flock!
     Flock::lock(fd, FlockArg::LockExclusive).is_ok()
 }
 
