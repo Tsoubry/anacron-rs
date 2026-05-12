@@ -115,6 +115,7 @@ pub fn record_start_date() -> (i32, u32, u32) {
         clippy::cast_possible_truncation,
         reason = "safe to downcast, rounding down is supposed to happen"
     )]
+    // TODO: this is wrong apparrently, should be using day_num + add test
     let now_days = (now_seconds / (24 * 60 * 60)) as i32;
 
     START_SECONDS

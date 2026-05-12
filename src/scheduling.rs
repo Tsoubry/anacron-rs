@@ -56,6 +56,7 @@ pub fn consider_job(
     if let Ok(buf) = read_timestamp_file(&fd)
         && !cli_args.force
     {
+        // TODO: fix this, uses ascii and more. + add tests
         let day_number = {
             if let Ok(year_bytes) = buf[0..4].try_into()
                 && let Ok(month_bytes) = buf[4..6].try_into()
@@ -356,7 +357,7 @@ fn keep_waiting(start: SystemTime, secs: i64) -> bool {
     true
 }
 
-pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
+pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> i64 {
     if now {
         return 0;
     }
@@ -366,6 +367,12 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool) -> i64 {
     if job_time <= start_sec {
         return 0;
     }
+
+    if job_time.saturating_sub(start_sec) > 3600 * 24 {
+        info!("System time manipulation detected, job `{job_ident}' will run immediately");
+        return 0;
+    }
+
     job_time.saturating_sub(start_sec)
 }
 

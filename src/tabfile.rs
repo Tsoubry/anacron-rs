@@ -71,6 +71,8 @@ impl Anacrontab {
             )]
             let job = &self.jobs[idx];
 
+            // TODO: arrange_jobs logic inverted — removes runnable jobs
+            // + never calls consider_job with no CLI args, check the * argument
             if job.arg_num != -1
                 && (cli_args.update_only
                     || cli_args.testing_only
@@ -104,6 +106,7 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
 
     if let Some(start) = splitted.next().and_then(|str| str.parse().ok())
         && let Some(end) = splitted.next().and_then(|str| str.parse().ok())
+        && end > start
     {
         return Some((start, end));
     }
@@ -133,7 +136,9 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
                 }
             }
             "PREFERRED_HOUR" => {
-                if let Ok(parsed) = value.parse() {
+                if let Ok(parsed) = value.parse::<u32>()
+                    && parsed < 24
+                {
                     tab.preferred_hour = Some(parsed);
                 } else {
                     return false;
