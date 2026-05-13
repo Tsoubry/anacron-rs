@@ -27,6 +27,13 @@ build:
 release:
 	@$(CARGO) build --release
 
+release-small:
+	# This requires nightly, and also `rustup component add rust-src --toolchain nightly`
+	RUSTFLAGS="-Zlocation-detail=none" cargo +nightly build \
+        -Z build-std=std,panic_unwind \
+        -Z build-std-features="optimize_for_size" \
+        --target x86_64-unknown-linux-gnu --release
+
 clean:
 	@$(CARGO) clean
 
