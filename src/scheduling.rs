@@ -378,7 +378,7 @@ fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
     // Check if the child process has finished, returning its exit status if it has
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
         Ok(WaitStatus::Exited(_, status)) => Ok(Some(status)),
-        Ok(WaitStatus::Signaled(_, _signal, _)) => Ok(Some(1)),
+        Ok(WaitStatus::Signaled(_, _signal, _)) => Ok(Some(1)), // TODO: somehow do 128 + signal
         Ok(_) => Ok(None), // Still running
         Err(err) => Err(CriticalError::WaitPid(err)),
     }
