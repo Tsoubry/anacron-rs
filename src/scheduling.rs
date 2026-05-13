@@ -378,10 +378,14 @@ fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
     // Check if the child process has finished, returning its exit status if it has
     match waitpid(pid, Some(WaitPidFlag::WNOHANG)) {
         Ok(WaitStatus::Exited(_, status)) => Ok(Some(status)),
-        Ok(WaitStatus::Signaled(_, _signal, _)) => Ok(Some(1)), // TODO: somehow do 128 + signal
+        Ok(WaitStatus::Signaled(_, signal, _)) => Ok(Some(signal_to_exitcode(signal))),
         Ok(_) => Ok(None), // Still running
         Err(err) => Err(CriticalError::WaitPid(err)),
     }
+}
+
+fn signal_to_exitcode(signal: Signal) -> i32 {
+    (signal as i32).checked_add(128).unwrap_or(1)
 }
 
 fn tend_job(
@@ -396,8 +400,7 @@ fn tend_job(
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
-    // TODO: Most of this is not accurate, and status/signals should be returned correctly (e.g. not 1 for a signal
-    // kill)
+    // TODO: Most of this is not accurate
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
