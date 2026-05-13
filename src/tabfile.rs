@@ -172,8 +172,6 @@ fn parse_job(
         let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
         if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
-            // TODO: maybe instead make arg_num Optional instead of confusing -1, 0 that is used in filtering in
-            // arrange_jobs
             let arg_num = match job_args {
                 Some(jobs) => jobs
                     .iter()
