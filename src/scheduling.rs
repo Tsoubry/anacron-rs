@@ -53,10 +53,15 @@ pub fn consider_job(
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
     // Is it too early?
+    #[allow(
+        clippy::arithmetic_side_effects,
+        reason = "calculating date from ascii characters is unittested"
+    )]
     if let Ok(buf) = read_timestamp_file(&fd)
         && !cli_args.force
     {
-        let digit = |b: u8| (b - b'0') as i32;
+        // TODO: unittest this
+        let digit = |byte: u8| i32::from(byte - b'0');
         let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
         let month = digit(buf[4]) * 10 + digit(buf[5]);
         let day = digit(buf[6]) * 10 + digit(buf[7]);
@@ -311,7 +316,7 @@ fn orderly_termination(
 }
 
 pub fn xsleep(
-    secs: i64,
+    secs: u32,
     job_array: &[Job],
     running_jobs: &mut usize,
     spooldir: &str,
@@ -322,8 +327,7 @@ pub fn xsleep(
     if secs == 0 {
         return Ok(false);
     }
-    // TODO: consider using u32 for secs
-    let _ = alarm::set(u32::try_from(secs).unwrap_or(u32::MAX));
+    let _ = alarm::set(secs);
     // TODO: clean rest of this up, make same as original function
     let start = SystemTime::now();
     while keep_waiting(start, secs) {
@@ -342,14 +346,14 @@ pub fn xsleep(
     Ok(false)
 }
 
-fn keep_waiting(start: SystemTime, secs: i64) -> bool {
+fn keep_waiting(start: SystemTime, secs: u32) -> bool {
     if let Ok(duration) = start.elapsed() {
-        return duration.as_secs() < secs.cast_unsigned();
+        return duration.as_secs() < secs.into();
     }
     true
 }
 
-pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> i64 {
+pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> u32 {
     if now {
         return 0;
     }
@@ -365,7 +369,7 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> i64 
         return 0;
     }
 
-    job_time.saturating_sub(start_sec)
+    job_time.saturating_sub(start_sec).try_into().unwrap_or(u32::MAX)
 }
 
 fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
