@@ -117,8 +117,7 @@ pub fn record_start_date() -> (i32, u32, u32) {
         clippy::cast_possible_truncation,
         reason = "safe to downcast, rounding down is supposed to happen"
     )]
-    // TODO: this is wrong apparrently, should be using day_num + add test
-    let now_days = (now_seconds / (24 * 60 * 60)) as i32;
+    let now_days = day_num((now.year(), now.month().cast_signed(), now.day().cast_signed()));
 
     START_SECONDS
         .set(now_seconds)
@@ -167,12 +166,11 @@ mod tests {
 
     #[test]
     fn test_day_num() {
-        // TODO: fix
-        // assert_eq!(day_num(2024, 1, 1), 738886);
-        // assert_eq!(day_num(2024, 2, 29), 738945);
-        // assert_eq!(day_num(2023, 2, 28), 738579);
-        // assert_eq!(day_num(2023, 13, 1), -1);
-        // assert_eq!(day_num(2023, 2, 30), -1);
+        assert_eq!(day_num((2024, 1, 1)), 738886);
+        assert_eq!(day_num((2024, 2, 29)), 738945);
+        assert_eq!(day_num((2023, 2, 28)), 738579);
+        assert_eq!(day_num((2023, 13, 1)), -1);
+        assert_eq!(day_num((2023, 2, 30)), -1);
     }
 
     #[test]
