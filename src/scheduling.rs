@@ -53,20 +53,10 @@ pub fn consider_job(
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
     // Is it too early?
-    #[allow(
-        clippy::arithmetic_side_effects,
-        reason = "calculating date from ascii characters is unittested"
-    )]
     if let Ok(buf) = read_timestamp_file(&fd)
         && !cli_args.force
     {
-        // TODO: unittest this
-        let digit = |byte: u8| i32::from(byte - b'0');
-        let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
-        let month = digit(buf[4]) * 10 + digit(buf[5]);
-        let day = digit(buf[6]) * 10 + digit(buf[7]);
-
-        let day_number = day_num(year, month, day);
+        let day_number = day_num(parse_bytes_ymd(buf));
 
         let day_delta = get_current_days().saturating_sub(day_number);
 
@@ -221,6 +211,18 @@ pub fn set_signal_handling() -> ProcessResult<()> {
     )?;
 
     Ok(())
+}
+
+#[allow(
+    clippy::arithmetic_side_effects,
+    reason = "calculating date from ascii characters is unittested"
+)]
+fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
+    let digit = |byte: u8| i32::from(byte - b'0');
+    let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
+    let month = digit(buf[4]) * 10 + digit(buf[5]);
+    let day = digit(buf[6]) * 10 + digit(buf[7]);
+    (year, month, day)
 }
 
 fn wait_signal() -> ProcessResult<()> {
@@ -563,6 +565,13 @@ fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_bytes_ymd() {
+        let buf: [u8; 8] = "20260513".as_bytes().try_into().expect("parse into bytes failed");
+
+        assert_eq!(parse_bytes_ymd(buf), (2026, 5, 13))
+    }
 
     #[test]
     fn test_run_command() {
