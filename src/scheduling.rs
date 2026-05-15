@@ -33,6 +33,8 @@ use crate::{
     tabfile::{Job, Period, get_environment_variables},
 };
 
+const SIGNAL_EXIT_CODE_START: i32 = 128;
+
 static OLD_SIGMASK: OnceLock<SigSet> = OnceLock::new();
 
 static PRIMARY_PID: AtomicU32 = AtomicU32::new(0); // Safe initial value, anacron will never get this process id.
@@ -385,7 +387,9 @@ fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
 }
 
 fn signal_to_exitcode(signal: Signal) -> i32 {
-    (signal as i32).checked_add(128).unwrap_or(1)
+    (signal as i32)
+        .checked_add(SIGNAL_EXIT_CODE_START)
+        .unwrap_or(SIGNAL_EXIT_CODE_START)
 }
 
 fn tend_job(
@@ -400,11 +404,11 @@ fn tend_job(
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
-    // TODO: Most of this is not accurate
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
+        _ if status >= SIGNAL_EXIT_CODE_START => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
         _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
-        _ => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
+        _ => info!("Job `{}` terminated abnormally", &job.identifier),
     }
 
     job.pid.set(None);
