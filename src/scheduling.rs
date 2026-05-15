@@ -8,7 +8,6 @@ use std::{
         OnceLock,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
-    time::SystemTime,
 };
 
 use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
@@ -332,9 +331,7 @@ pub fn xsleep(
         return Ok(false);
     }
     let _ = alarm::set(secs);
-    // TODO: clean rest of this up, make same as original function
-    let start = SystemTime::now();
-    while keep_waiting(start, secs) {
+    while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
@@ -348,13 +345,6 @@ pub fn xsleep(
     GOT_SIGALRM.store(false, Ordering::Relaxed);
 
     Ok(false)
-}
-
-fn keep_waiting(start: SystemTime, secs: u32) -> bool {
-    if let Ok(duration) = start.elapsed() {
-        return duration.as_secs() < secs.into();
-    }
-    true
 }
 
 pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> u32 {
