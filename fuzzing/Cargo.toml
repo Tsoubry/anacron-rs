@@ -1,0 +1,59 @@
+[package]
+categories = ["command-line-utilities", "development-tools::testing"]
+description = "Differential fuzzer: anacron-rs vs original anacron."
+edition = "2024"
+keywords = ["anacron", "differential", "fuzzing", "testing"]
+license = "GPL-2.0-only"
+name = "anacron-fuzzer"
+readme = "README.md"
+repository = "https://github.com/Tsoubry/anacron-rs"
+rust-version = "1.95"
+version = "0.1.0"
+
+[dependencies]
+
+[lints.rust]
+arithmetic_overflow = "deny"
+dead_code = "deny"
+unnecessary_transmutes = "deny"
+unused_crate_dependencies = "deny"
+unused_imports = "deny"
+unused_results = "deny"
+
+[lints.clippy]
+absolute_paths = "deny"
+allow_attributes_without_reason = "deny"
+arbitrary_source_item_ordering = "deny"
+arithmetic_side_effects = "deny"
+cargo = { level = "deny", priority = -1 }
+clone_on_ref_ptr = "deny"
+doc_paragraphs_missing_punctuation = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+integer_division = "allow"
+join_absolute_paths = "deny"
+let_underscore_must_use = "deny"
+min_ident_chars = "deny"
+multiple_crate_versions = "allow"
+needless_borrow = "deny"
+option_env_unwrap = "deny"
+panic = "deny"
+panicking_unwrap = "deny"
+pedantic = { level = "deny", priority = -1 }
+rc_buffer = "deny"
+semicolon_inside_block = "deny"
+shadow_reuse = "deny"
+shadow_same = "deny"
+shadow_unrelated = "deny"
+single_char_lifetime_names = "deny"
+string_slice = "deny"
+todo = "deny"
+transmute_ptr_to_ref = "deny"
+transmute_undefined_repr = "deny"
+undocumented_unsafe_blocks = "deny"
+uninit_vec = "deny"
+unneeded_field_pattern = "deny"
+unseparated_literal_suffix = "deny"
+unwrap_used = "deny"
+use_debug = "deny"
+wildcard_enum_match_arm = "deny"

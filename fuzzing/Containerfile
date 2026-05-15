@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# Stage 1: Build anacron-rs and the differential fuzzer
+# ---------------------------------------------------------------------------
+FROM rust:1.95-bookworm AS builder
+
+WORKDIR /build
+
+# Copy the full repository source.
+COPY . /build/
+
+# Build anacron-rs in release mode.
+RUN cargo build --release --manifest-path=/build/Cargo.toml
+
+# Build the differential fuzzer in release mode.
+RUN cargo build --release --manifest-path=/build/fuzzing/Cargo.toml
+
+# ---------------------------------------------------------------------------
+# Stage 2: Runtime image
+# ---------------------------------------------------------------------------
+FROM debian:bookworm-slim
+
+# Install the original anacron binary from the Debian package.
+# This provides /usr/sbin/anacron which is the reference implementation.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends anacron \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy compiled binaries from the build stage.
+COPY --from=builder /build/target/release/anacron-rs        /usr/local/bin/anacron-rs
+COPY --from=builder /build/fuzzing/target/release/anacron-fuzzer /usr/local/bin/anacron-fuzzer
+
+# Create a non-root user.  Rootless podman maps this UID to the calling user
+# on the host, so no actual root privileges are ever needed.
+RUN useradd --create-home --uid 1000 --shell /bin/sh fuzzer
+
+USER fuzzer
+WORKDIR /home/fuzzer
+
+# Default output directory (can be overridden by mounting a volume).
+ENV FUZZER_OUTPUT=/home/fuzzer/output
+
+ENTRYPOINT ["/usr/local/bin/anacron-fuzzer"]
+CMD ["--original", "/usr/sbin/anacron", \
+     "--rust",     "/usr/local/bin/anacron-rs", \
+     "--output",   "/home/fuzzer/output"]

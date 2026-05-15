@@ -1,0 +1,23 @@
+# Seed anacrontab — used as a reference for valid syntax.
+#
+# This file demonstrates all supported anacrontab constructs that are compared
+# between the original anacron and anacron-rs.
+
+# Environment variables
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+RANDOM_DELAY=5
+START_HOURS_RANGE=6-22
+MAILTO=
+
+# Named period jobs
+@daily   5    cron.daily     true
+@weekly  10   cron.weekly    true
+@monthly 15   cron.monthly   true
+@yearly  20   cron.yearly    true
+
+# Numeric period jobs (in days)
+1         0   daily-zero-delay   echo "daily with no delay"
+7         5   weekly-job         echo "weekly job"
+30        10  monthly-job        echo "monthly job"
+365       30  yearly-job         echo "yearly job"
