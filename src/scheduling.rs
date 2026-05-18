@@ -160,9 +160,9 @@ pub fn fake_job(spooldir: &str, ident: Rc<str>, year: i32, month: u32, day_of_mo
     Ok(())
 }
 
-pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessResult<()> {
+pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str) -> ProcessResult<()> {
     for job in jobs {
-        let now = parse_timestamp(start_seconds)?;
+        let now = parse_timestamp(*get_current_seconds())?;
         let (year, month, day) = get_current_date(&now);
         fake_job(spooldir, job.identifier, year, month, day)?;
     }
@@ -348,12 +348,13 @@ pub fn xsleep(
     Ok(false)
 }
 
-pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> u32 {
+pub fn time_till(delay: u32, now: bool, job_ident: &str) -> u32 {
     if now {
         return 0;
     }
 
     // TODO: should be using time now, like original function
+    let start_sec: i64 = 0; // temp value
 
     let job_time = start_sec.saturating_add(i64::from(delay).saturating_mul(60));
 
@@ -396,8 +397,8 @@ fn tend_job(
 ) -> ProcessResult<()> {
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
-    // TODO: now unlock the fd here. Can all be done by adding new field in Job with option<fd> and using interior mutability.
-    // fd should drop here
+    // TODO: now unlock the fd here. Can all be done by adding new field in Job with option<fd> and using interior
+    // mutability. fd should drop here
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
