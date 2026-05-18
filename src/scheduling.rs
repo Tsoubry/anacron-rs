@@ -134,6 +134,7 @@ pub fn consider_job(
     }
 
     // no! try to grab the lock
+    // TODO: double check if this lock stays open and not dropped
     if lock_file(fd)? {
         Ok(true)
     } else {
@@ -351,6 +352,8 @@ pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> u32 
     if now {
         return 0;
     }
+
+    // TODO: should be using time now, like original function
 
     let job_time = start_sec.saturating_add(i64::from(delay).saturating_mul(60));
 
