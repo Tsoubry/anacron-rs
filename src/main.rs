@@ -12,7 +12,7 @@ use nix::unistd::daemon;
 use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
-    gregor::{get_current_seconds, record_start_date},
+    gregor::record_start_date,
     logging::{init_simplelog, init_syslog},
     ops::{ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
@@ -65,10 +65,8 @@ fn run() -> ProcessResult<()> {
 
     ensure_spool_dir(arguments.spooldir)?;
 
-    let current_seconds = get_current_seconds();
-
     if arguments.update_only {
-        fake_jobs(jobs, arguments.spooldir, *current_seconds)?;
+        fake_jobs(jobs, arguments.spooldir)?;
         return Ok(());
     }
 
@@ -81,7 +79,7 @@ fn run() -> ProcessResult<()> {
     let mut running_jobs: usize = 0;
 
     for job in &jobs {
-        let till_secs = time_till(*current_seconds, job.delay, arguments.now, &job.identifier);
+        let till_secs = time_till(job.delay, arguments.now, &job.identifier);
         if xsleep(
             till_secs,
             &jobs,
