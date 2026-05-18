@@ -396,6 +396,8 @@ fn tend_job(
 ) -> ProcessResult<()> {
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
+    // TODO: now unlock the fd here. Can all be done by adding new field in Job with option<fd> and using interior mutability.
+    // fd should drop here
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
