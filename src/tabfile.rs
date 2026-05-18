@@ -186,7 +186,7 @@ fn parse_job(
             return Some(Job {
                 period,
                 delay: parsed_delay.saturating_add(random_delay),
-                identifier: Rc::from(id_raw),
+                identifier: Rc::from(id_raw),  // TODO: job identifier validation with no special chars, except for '.'
                 command: full_command,
                 pid: Cell::new(None),
                 arg_num,
