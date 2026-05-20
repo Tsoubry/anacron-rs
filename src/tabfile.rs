@@ -39,7 +39,6 @@ impl TryFrom<&str> for Period {
 
 type EnvVars = Vec<String>;
 
-#[cfg_attr(test, derive(PartialEq, Debug))]
 pub struct Job {
     pub arg_num: isize,
     pub command: String,
@@ -275,7 +274,35 @@ pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
 
 #[cfg(test)]
 mod tests {
+
+    use std::fmt;
+
     use super::*;
+
+    impl fmt::Debug for Job {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.debug_struct("Job")
+                .field("arg_num", &self.arg_num)
+                .field("identifier", &self.identifier)
+                .field("command", &self.command)
+                .field("period", &self.period)
+                .field("delay", &self.delay)
+                .field("identifier", &self.identifier)
+                .finish()
+        }
+    }
+
+    impl PartialEq for Job {
+        fn eq(&self, other: &Self) -> bool {
+            self.arg_num == other.arg_num
+                && self.identifier == other.identifier
+                && self.command == other.command
+                && self.period == other.period
+                && self.delay == other.delay
+                && self.tab_line == other.tab_line
+                && self.env_variables_stop_at == other.env_variables_stop_at
+        }
+    }
 
     #[test]
     fn test_sort_jobs() {
