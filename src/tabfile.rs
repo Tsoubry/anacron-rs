@@ -39,7 +39,7 @@ impl TryFrom<&str> for Period {
 
 type EnvVars = Vec<String>;
 
-#[derive(Debug, PartialEq)]
+#[cfg_attr(test, derive(PartialEq, Debug))]
 pub struct Job {
     pub arg_num: isize,
     pub command: String,
@@ -51,7 +51,7 @@ pub struct Job {
     pub tab_line: usize,
 }
 
-#[derive(Debug)]
+#[cfg_attr(test, derive(Debug))]
 pub struct Anacrontab {
     pub jobs: Vec<Job>,
     pub max_random_delay: Option<u32>,
