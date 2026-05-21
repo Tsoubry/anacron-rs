@@ -1,4 +1,4 @@
-use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, rc::Rc, sync::OnceLock};
+use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc, sync::OnceLock};
 
 use log::warn;
 use nix::unistd::Pid;
@@ -44,12 +44,14 @@ pub struct Job {
     pub command: String,
     pub delay: u32,
     pub env_variables_stop_at: usize,
+    pub file_descriptor: Cell<Option<OwnedFd>>,
     pub identifier: Rc<str>,
     pub period: Period,
     pub pid: Cell<Option<Pid>>,
     pub tab_line: usize,
 }
 
+// TODO: do I still need debug trait?
 #[cfg_attr(test, derive(Debug))]
 pub struct Anacrontab {
     pub jobs: Vec<Job>,
@@ -70,18 +72,17 @@ impl Anacrontab {
             )]
             let job = &self.jobs[idx];
 
-            if job.arg_num != -1
-                && (cli_args.update_only
-                    || cli_args.testing_only
-                    || consider_job(
-                        job,
-                        cli_args,
-                        self.preferred_hour,
-                        self.start_hours,
-                        self.start_hours_end,
-                    )?)
-            {
+            let job_fd = consider_job(
+                job,
+                cli_args,
+                self.preferred_hour,
+                self.start_hours,
+                self.start_hours_end,
+            )?;
+
+            if job.arg_num != -1 && (cli_args.update_only || cli_args.testing_only || job_fd.is_some()) {
                 idx = idx.saturating_add(1);
+                job.file_descriptor.set(job_fd);
             } else {
                 let _ = self.jobs.swap_remove(idx);
             }
@@ -191,6 +192,7 @@ fn parse_job(
                 arg_num,
                 tab_line,
                 env_variables_stop_at,
+                file_descriptor: Cell::new(None),
             });
         }
     }
@@ -321,6 +323,7 @@ mod tests {
                     arg_num: 0,
                     tab_line: 2,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 },
                 Job {
                     period: Period::Daily,
@@ -331,6 +334,7 @@ mod tests {
                     arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 },
                 Job {
                     period: Period::Daily,
@@ -341,6 +345,7 @@ mod tests {
                     arg_num: 0,
                     tab_line: 1,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 },
                 Job {
                     period: Period::Weekly,
@@ -351,6 +356,7 @@ mod tests {
                     arg_num: 3,
                     tab_line: 3,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 },
                 Job {
                     period: Period::Monthly,
@@ -361,6 +367,7 @@ mod tests {
                     arg_num: 2,
                     tab_line: 4,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 },
             ],
         };
@@ -386,6 +393,7 @@ mod tests {
                 arg_num: 0,
                 tab_line: 5,
                 env_variables_stop_at: 0,
+                file_descriptor: Cell::new(None),
             },
             Job {
                 period: Period::Daily,
@@ -396,6 +404,7 @@ mod tests {
                 arg_num: 1,
                 tab_line: 0,
                 env_variables_stop_at: 0,
+                file_descriptor: Cell::new(None),
             },
         ];
 
@@ -420,6 +429,7 @@ mod tests {
                     arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 }),
             ),
             (
@@ -433,6 +443,7 @@ mod tests {
                     arg_num: 0,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -459,6 +470,7 @@ mod tests {
                     arg_num: -1,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 }),
             ),
             (
@@ -472,6 +484,7 @@ mod tests {
                     arg_num: -1,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -486,6 +499,7 @@ mod tests {
                     arg_num: 1,
                     tab_line: 0,
                     env_variables_stop_at: 0,
+                    file_descriptor: Cell::new(None),
                 }),
             ),
         ];
