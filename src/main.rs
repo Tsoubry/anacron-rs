@@ -66,7 +66,7 @@ fn run() -> ProcessResult<()> {
     ensure_spool_dir(arguments.spooldir)?;
 
     if arguments.update_only {
-        fake_jobs(jobs, arguments.spooldir)?;
+        fake_jobs(jobs)?;
         return Ok(());
     }
 
@@ -80,26 +80,18 @@ fn run() -> ProcessResult<()> {
 
     for job in &jobs {
         let till_secs = time_till(job.delay, arguments.now, &job.identifier);
-        if xsleep(
-            till_secs,
-            &jobs,
-            &mut running_jobs,
-            arguments.spooldir,
-            year,
-            month,
-            day,
-        )? {
+        if xsleep(till_secs, &jobs, &mut running_jobs, year, month, day)? {
             return Ok(());
         }
 
-        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)? {
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, year, month, day)? {
             return Ok(());
         }
 
         launch_job(job, &mut running_jobs)?;
     }
 
-    wait_children(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
+    wait_children(&jobs, &mut running_jobs, year, month, day)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 

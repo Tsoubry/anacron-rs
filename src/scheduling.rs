@@ -154,19 +154,21 @@ pub fn get_primary_pid() -> u32 {
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive")]
-pub fn fake_job(spooldir: &str, ident: Rc<str>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
-    // no locking needed
-    let fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
     info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}");
     Ok(())
 }
 
-pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str) -> ProcessResult<()> {
+pub fn fake_jobs(jobs: Vec<Job>) -> ProcessResult<()> {
     for job in jobs {
         let now = parse_timestamp(*get_current_seconds())?;
         let (year, month, day) = get_current_date(&now);
-        fake_job(spooldir, job.identifier, year, month, day)?;
+        let fd = job
+            .file_descriptor
+            .take()
+            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
+        fake_job(job.identifier, fd, year, month, day)?;
     }
 
     Ok(())
@@ -265,7 +267,6 @@ fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags:
 pub fn wait_jobs(
     job_array: &[Job],
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
@@ -273,10 +274,10 @@ pub fn wait_jobs(
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
+            && orderly_termination(job_array, running_jobs, year, month, day_of_month)?
         {
             return Ok(true);
         }
@@ -288,7 +289,6 @@ pub fn wait_jobs(
 pub fn wait_children(
     job_array: &[Job],
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
@@ -296,7 +296,7 @@ pub fn wait_children(
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, year, month, day_of_month)?;
         }
         if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
@@ -309,14 +309,13 @@ pub fn wait_children(
 fn orderly_termination(
     job_array: &[Job],
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
 ) -> ProcessResult<Exit> {
     debug!("Received SIGUSR1");
     GOT_SIGUSR1.store(false, Ordering::Relaxed);
-    wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+    wait_children(job_array, running_jobs, year, month, day_of_month)?;
     debug!("Exited");
     Ok(true)
 }
@@ -325,7 +324,6 @@ pub fn xsleep(
     secs: u32,
     job_array: &[Job],
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
@@ -337,10 +335,10 @@ pub fn xsleep(
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, year, month, day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
+            && orderly_termination(job_array, running_jobs, year, month, day_of_month)?
         {
             return Ok(true);
         }
@@ -392,12 +390,14 @@ fn tend_job(
     job: &Job,
     status: i32,
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
 ) -> ProcessResult<()> {
-    let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
+    let fd = job
+        .file_descriptor
+        .take()
+        .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
 
     match status {
@@ -417,7 +417,6 @@ fn tend_job(
 fn tend_children(
     job_array: &[Job],
     running_jobs: &mut usize,
-    spooldir: &str,
     year: i32,
     month: u32,
     day_of_month: u32,
@@ -427,7 +426,7 @@ fn tend_children(
         if let Some(pid) = job.pid.get()
             && let Some(status) = xwait(pid)?
         {
-            tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_job(job, status, running_jobs, year, month, day_of_month)?;
         }
     }
 

@@ -20,6 +20,7 @@ pub enum CriticalError {
     FailedTests,
     Fcntl,
     Fork,
+    GetFileDescriptor(Rc<str>),
     NavigateRoot,
     SetEnv,
     SigAction,
@@ -55,6 +56,10 @@ impl fmt::Display for CriticalError {
             Self::FailedTests => write!(f, "Testing failed!"),
             Self::Fcntl => write!(f, "fcntl() error"),
             Self::Fork => write!(f, "can't fork process!"),
+            Self::GetFileDescriptor(ident) => write!(
+                f,
+                "Can't get file descriptor for job: {ident}. This should never happen!"
+            ),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
             Self::SigAction => write!(f, "sigaction error"),
