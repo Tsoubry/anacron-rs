@@ -2,9 +2,12 @@ use std::{
     env,
     fs::{DirBuilder, File, OpenOptions, Permissions, set_permissions},
     io::{self, Read as _, Write as _},
-    os::unix::{
-        fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _},
-        io::OwnedFd,
+    os::{
+        fd::BorrowedFd,
+        unix::{
+            fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _},
+            io::OwnedFd,
+        },
     },
     path::{Path, PathBuf},
     process,
@@ -59,7 +62,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
     clippy::cast_possible_truncation,
     reason = "safe downcast for low numbered flock args"
 )]
-pub fn lock_file(fd: OwnedFd) -> ProcessResult<bool> {
+pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
     let flock = libc::flock {
         l_type: F_WRLCK as i16,
         l_start: 0,
@@ -93,8 +96,8 @@ pub fn update_timestamp_file(
     Ok(())
 }
 
-pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
-    let cloned_fd = fd.try_clone()?;
+pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<[u8; 8]> {
+    let cloned_fd = fd.try_clone_to_owned()?;
 
     let mut file = File::from(cloned_fd);
     let mut buf = [0_u8; 8];

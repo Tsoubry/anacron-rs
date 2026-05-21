@@ -1,7 +1,10 @@
 use std::{
     env,
     ffi::CString,
-    os::raw::{c_char, c_int},
+    os::{
+        fd::{AsFd as _, OwnedFd},
+        raw::{c_char, c_int},
+    },
     process, ptr,
     rc::Rc,
     sync::{
@@ -50,11 +53,11 @@ pub fn consider_job(
     preferred_hour: Option<u32>,
     start_hours: Option<u32>,
     start_hours_end: Option<u32>,
-) -> ProcessResult<bool> {
+) -> ProcessResult<Option<OwnedFd>> {
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
     // Is it too early?
-    if let Ok(buf) = read_timestamp_file(&fd)
+    if let Ok(buf) = read_timestamp_file(fd.as_fd())
         && !cli_args.force
     {
         let day_number = day_num(parse_bytes_ymd(buf));
@@ -70,7 +73,7 @@ pub fn consider_job(
         // otherwise we check if the job's time has come
         if day_delta >= 0 && day_delta < (period_days.cast_signed()) {
             // yes, skip job
-            return Ok(false);
+            return Ok(None);
         }
 
         // If it's a named period.
@@ -101,7 +104,7 @@ pub fn consider_job(
             debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
-                return Ok(false);
+                return Ok(None);
             }
         }
 
@@ -118,7 +121,7 @@ pub fn consider_job(
                 &job.identifier, pref_hour
             );
 
-            return Ok(false);
+            return Ok(None);
         }
 
         if let (Some(start), Some(end)) = (start_hours, start_hours_end)
@@ -129,17 +132,16 @@ pub fn consider_job(
                 "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
                 &job.identifier, start, end
             );
-            return Ok(false);
+            return Ok(None);
         }
     }
 
     // no! try to grab the lock
-    // TODO: double check if this lock stays open and not dropped
-    if lock_file(fd)? {
-        Ok(true)
+    if lock_file(fd.as_fd())? {
+        Ok(Some(fd))
     } else {
         info!("Job `{}' locked by another anacron - skipping", job.identifier);
-        Ok(false)
+        Ok(None)
     }
 }
 
@@ -397,8 +399,6 @@ fn tend_job(
 ) -> ProcessResult<()> {
     let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
     update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
-    // TODO: now unlock the fd here. Can all be done by adding new field in Job with option<fd> and using interior
-    // mutability. fd should drop here
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
