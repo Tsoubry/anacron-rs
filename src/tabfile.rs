@@ -51,8 +51,6 @@ pub struct Job {
     pub tab_line: usize,
 }
 
-// TODO: do I still need debug trait?
-#[cfg_attr(test, derive(Debug))]
 pub struct Anacrontab {
     pub jobs: Vec<Job>,
     pub max_random_delay: Option<u32>,
