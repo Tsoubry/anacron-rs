@@ -179,12 +179,16 @@ fn parse_job(
                 None => 0, // No job args is equal to "*", so include all jobs with the same priority 0
             };
 
+            if !valid_identifier(id_raw) {
+                return None;
+            }
+
             let random_delay = get_unbiased_rand(max_random_delay.unwrap_or(0));
 
             return Some(Job {
                 period,
                 delay: parsed_delay.saturating_add(random_delay),
-                identifier: Rc::from(id_raw), // TODO: job identifier validation with no special chars, except for '.'
+                identifier: Rc::from(id_raw),
                 command: full_command,
                 pid: Cell::new(None),
                 arg_num,
@@ -270,6 +274,10 @@ pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
         .set(env_vars)
         .or(Err(CriticalError::EnvVarGetSet))?;
     Ok(())
+}
+
+fn valid_identifier(raw_ident: &str) -> bool {
+    raw_ident.chars().all(|char| char != '/' && !char.is_whitespace())
 }
 
 #[cfg(test)]
