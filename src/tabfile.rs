@@ -37,7 +37,7 @@ impl TryFrom<&str> for Period {
     }
 }
 
-type EnvVars = Vec<String>;
+type EnvVars = Box<[String]>;
 
 pub struct Job {
     pub arg_num: isize,
@@ -60,7 +60,7 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn arrange_jobs(mut self, cli_args: &CliArgs) -> ProcessResult<Vec<Job>> {
+    pub fn arrange_jobs(mut self, cli_args: &CliArgs) -> ProcessResult<Box<[Job]>> {
         let mut idx = 0;
 
         while idx < self.jobs.len() {
@@ -88,7 +88,7 @@ impl Anacrontab {
 
         self.sort_jobs(cli_args.now);
 
-        Ok(self.jobs)
+        Ok(self.jobs.into_boxed_slice())
     }
 
     fn sort_jobs(&mut self, now: bool) {
@@ -214,7 +214,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
         jobs: Vec::new(),
     };
 
-    let mut env_variables: EnvVars = Vec::with_capacity(10);
+    let mut env_variables = Vec::with_capacity(10);
     let mut complained = false;
 
     input
@@ -240,10 +240,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResu
             complained = true;
         });
 
-    tab.jobs.shrink_to_fit();
-    env_variables.shrink_to_fit();
-
-    Ok((tab, env_variables, complained))
+    Ok((tab, env_variables.into_boxed_slice(), complained))
 }
 
 // Note that we can't implement traits like Ord/PartialOrd due to PartialEq being very strict, used in tests
