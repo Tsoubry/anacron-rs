@@ -27,8 +27,8 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{
-        day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date, get_current_days,
-        get_current_seconds, get_start_seconds,
+        day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds, get_start_date,
+        get_start_day, get_start_seconds,
     },
     logging::disable_log,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
@@ -62,7 +62,7 @@ pub fn consider_job(
     {
         let day_number = day_num(parse_bytes_ymd(buf));
 
-        let day_delta = get_current_days().saturating_sub(day_number);
+        let day_delta = get_start_day().saturating_sub(day_number);
 
         let period_days = match job.period {
             Period::Days(days) => days,
@@ -162,8 +162,7 @@ pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month
 
 pub fn fake_jobs(jobs: Box<[Job]>) -> ProcessResult<()> {
     for job in jobs {
-        let now = parse_timestamp(*get_start_seconds())?;
-        let (year, month, day) = get_current_date(&now);
+        let (year, month, day) = get_start_date();
         let fd = job
             .file_descriptor
             .take()
