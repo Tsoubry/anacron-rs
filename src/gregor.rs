@@ -8,8 +8,9 @@ use std::sync::OnceLock;
 use chrono::{DateTime, Datelike as _, Local};
 use log::debug;
 
+static START: OnceLock<DateTime<Local>> = OnceLock::new();
 static START_SECONDS: OnceLock<i64> = OnceLock::new();
-static DAY_NOW: OnceLock<i32> = OnceLock::new();
+static START_DAY: OnceLock<i32> = OnceLock::new();
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -99,16 +100,10 @@ pub fn days_this_year() -> i32 {
     if leap(year) { 366 } else { 365 }
 }
 
-pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
-    (now.year(), now.month(), now.day())
-}
-
 pub fn get_current_seconds() -> i64 {
     let now: DateTime<Local> = Local::now();
     now.timestamp()
 }
-
-// TODO: refactor this start date and now.
 
 #[allow(
     clippy::expect_used,
@@ -126,15 +121,17 @@ pub fn record_start_date() -> (i32, u32, u32) {
     )]
     let now_days = day_num((now.year(), now.month().cast_signed(), now.day().cast_signed()));
 
+    START.set(now).expect("Can't set datetime, this should never happen!");
+
     START_SECONDS
         .set(now_seconds)
         .expect("Can't set seconds, this should never happen!");
 
-    DAY_NOW
+    START_DAY
         .set(now_days)
         .expect("Can't set days, this should never happen!");
 
-    let (year, month, day) = get_current_date(&now);
+    let (year, month, day) = get_start_date();
     debug!("Anacron started on {year:04}-{month:02}-{day:02}");
     (year, month, day)
 }
@@ -153,8 +150,17 @@ pub fn get_start_seconds<'secs>() -> &'secs i64 {
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
 )]
-pub fn get_current_days<'days>() -> &'days i32 {
-    DAY_NOW.get().expect("Can't get days, this should never happen!")
+pub fn get_start_day<'days>() -> &'days i32 {
+    START_DAY.get().expect("Can't get start day, this should never happen!")
+}
+
+#[allow(
+    clippy::expect_used,
+    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
+)]
+pub fn get_start_date() -> (i32, u32, u32) {
+    let date = START.get().expect("Can't get start date, this should never happen!");
+    (date.year(), date.month(), date.day())
 }
 
 #[cfg(test)]
