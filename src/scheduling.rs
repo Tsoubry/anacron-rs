@@ -160,7 +160,7 @@ pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month
     Ok(())
 }
 
-pub fn fake_jobs(jobs: Vec<Job>) -> ProcessResult<()> {
+pub fn fake_jobs(jobs: Box<[Job]>) -> ProcessResult<()> {
     for job in jobs {
         let now = parse_timestamp(*get_current_seconds())?;
         let (year, month, day) = get_current_date(&now);
