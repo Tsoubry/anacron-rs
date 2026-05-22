@@ -103,6 +103,13 @@ pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
     (now.year(), now.month(), now.day())
 }
 
+pub fn get_current_seconds() -> i64 {
+    let now: DateTime<Local> = Local::now();
+    now.timestamp()
+}
+
+// TODO: refactor this start date and now.
+
 #[allow(
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
@@ -111,8 +118,8 @@ pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
 // running (NOT the date of when the job finished). The same behavior as the original Anacron.
 pub fn record_start_date() -> (i32, u32, u32) {
     let now: DateTime<Local> = Local::now();
-
     let now_seconds = now.timestamp();
+
     #[allow(
         clippy::cast_possible_truncation,
         reason = "safe to downcast, rounding down is supposed to happen"
@@ -136,7 +143,7 @@ pub fn record_start_date() -> (i32, u32, u32) {
     clippy::expect_used,
     reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
 )]
-pub fn get_current_seconds<'secs>() -> &'secs i64 {
+pub fn get_start_seconds<'secs>() -> &'secs i64 {
     START_SECONDS
         .get()
         .expect("Can't get seconds, this should never happen!")

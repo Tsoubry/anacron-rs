@@ -28,7 +28,7 @@ use crate::{
     error::{CriticalError, ProcessResult},
     gregor::{
         day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date, get_current_days,
-        get_current_seconds,
+        get_current_seconds, get_start_seconds,
     },
     logging::disable_log,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
@@ -108,7 +108,7 @@ pub fn consider_job(
             }
         }
 
-        let jobtime = get_current_seconds().saturating_add(i64::from(job.delay).saturating_mul(60));
+        let jobtime = get_start_seconds().saturating_add(i64::from(job.delay).saturating_mul(60));
 
         let ts = parse_timestamp(jobtime)?;
 
@@ -162,7 +162,7 @@ pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month
 
 pub fn fake_jobs(jobs: Box<[Job]>) -> ProcessResult<()> {
     for job in jobs {
-        let now = parse_timestamp(*get_current_seconds())?;
+        let now = parse_timestamp(*get_start_seconds())?;
         let (year, month, day) = get_current_date(&now);
         let fd = job
             .file_descriptor
@@ -353,21 +353,21 @@ pub fn time_till(delay: u32, now: bool, job_ident: &str) -> u32 {
         return 0;
     }
 
-    // TODO: should be using time now, like original function
-    let start_sec: i64 = 0; // temp value
+    let time_now = get_current_seconds();
+    let start_seconds = get_start_seconds();
 
-    let job_time = start_sec.saturating_add(i64::from(delay).saturating_mul(60));
+    let job_time = start_seconds.saturating_add(i64::from(delay).saturating_mul(60));
 
-    if job_time <= start_sec {
+    if job_time < time_now {
         return 0;
     }
 
-    if job_time.saturating_sub(start_sec) > 3600 * 24 {
+    if job_time.saturating_sub(time_now) > 3600 * 24 {
         info!("System time manipulation detected, job `{job_ident}' will run immediately");
         return 0;
     }
 
-    job_time.saturating_sub(start_sec).try_into().unwrap_or(u32::MAX)
+    job_time.saturating_sub(time_now).try_into().unwrap_or(u32::MAX)
 }
 
 fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
