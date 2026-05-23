@@ -12,5 +12,4 @@ START_HOURS_RANGE=6-14
 
 # These replace cron's entries
 TEST_VAR=a
-1	0	pyrun1  /usr/bin/python \
-/home/pawn/anacron-rs/tests/wait.py
+1	0	pyrun1  /usr/bin/python /home/pawn/anacron-rs/tests/wait.py

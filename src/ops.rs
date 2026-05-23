@@ -175,16 +175,9 @@ mod tests {
 
     #[test]
     fn test_unbiased_rand() {
-        // SAFETY: libc srand for keeping a fixed seed
-        unsafe {
-            srand(42);
-        }
+        // Not many checks we can do, even rand with a seed isn't 100% idempotent depending on the machine that runs it.
 
         let max_in = 30;
-
-        // TODO: this doesn't seem to be 100% idempotent depending on the machine used
-        // assert_eq!(get_unbiased_rand(max_in), 1);
-        // assert_eq!(get_unbiased_rand(max_in), 10);
 
         (0..100)
             .into_iter()
