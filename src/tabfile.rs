@@ -152,10 +152,11 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     false
 }
 
+// TODO: backslash continuation?
 fn parse_job(
     line: &str,
     tab_line: usize,
-    job_args: Option<&Vec<&str>>,
+    job_args: Option<&[&str]>,
     env_variables_stop_at: usize,
     max_random_delay: Option<u32>,
 ) -> Option<Job> {
@@ -170,6 +171,7 @@ fn parse_job(
         let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
 
         if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
+            // TODO: consider fnmatch wildcard for job args
             let arg_num = match job_args {
                 Some(jobs) => jobs
                     .iter()
@@ -202,7 +204,7 @@ fn parse_job(
     None
 }
 
-pub fn parse_anacrontab(path: &str, job_args: Option<&Vec<&str>>) -> ProcessResult<(Anacrontab, EnvVars, bool)> {
+pub fn parse_anacrontab(path: &str, job_args: Option<&[&str]>) -> ProcessResult<(Anacrontab, EnvVars, bool)> {
     // Read in everything all at once on purpose. No point in using a bufreader.
     let input = read_to_string(path).map_err(|_| CriticalError::TabFile(Rc::from(path)))?;
 
@@ -452,7 +454,7 @@ mod tests {
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
         ];
 
-        let job_args: Option<&Vec<&str>> = None;
+        let job_args: Option<&[&str]> = None;
 
         for (raw_job, result) in jobs_results {
             assert_eq!(parse_job(raw_job, 0, job_args, 0, Some(0)), result);
@@ -507,16 +509,16 @@ mod tests {
             ),
         ];
 
-        let job_args: Option<&Vec<&str>> = Some(&vec!["other", "custom"]);
+        let job_args: Option<Box<[&str]>> = Some(vec!["other", "custom"].into_boxed_slice());
 
         for (raw_job, result) in jobs_results {
-            assert_eq!(parse_job(raw_job, 0, job_args, 0, Some(0)), result);
+            assert_eq!(parse_job(raw_job, 0, job_args.as_deref(), 0, Some(0)), result);
         }
     }
 
     #[test]
     fn test_anacrontab() {
-        let job_args: Option<&Vec<&str>> = None;
+        let job_args: Option<&[&str]> = None;
 
         let tab_result = parse_anacrontab("tests/anacrontab2", job_args);
         assert!(tab_result.is_ok());
@@ -549,7 +551,7 @@ mod tests {
 
     #[test]
     fn test_wrong_anacrontab() {
-        let job_args: Option<&Vec<&str>> = None;
+        let job_args: Option<&[&str]> = None;
 
         let wrongtab = parse_anacrontab("tests/wrongtab", job_args);
         assert!(wrongtab.is_ok());

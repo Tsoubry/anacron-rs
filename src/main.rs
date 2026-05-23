@@ -51,7 +51,7 @@ fn run() -> ProcessResult<()> {
 
     ensure_utf8_locale();
 
-    let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
+    let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_deref())?;
     set_environment_variables(env_vars)?;
     let jobs = tab.arrange_jobs(&arguments)?;
 

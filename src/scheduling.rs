@@ -571,6 +571,8 @@ mod tests {
     fn test_parse_bytes_ymd() {
         let buf: [u8; 8] = "20260513".as_bytes().try_into().expect("parse into bytes failed");
 
+        // TODO: more cases
+
         assert_eq!(parse_bytes_ymd(buf), (2026, 5, 13))
     }
 
