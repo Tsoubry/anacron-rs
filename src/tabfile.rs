@@ -152,7 +152,6 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
     false
 }
 
-// TODO: backslash continuation?
 fn parse_job(
     line: &str,
     tab_line: usize,
@@ -168,7 +167,7 @@ fn parse_job(
         && let Some(command) = split_job.next()
         && let Ok(period) = Period::try_from(period_raw)
     {
-        let full_command = iter::once(command).chain(split_job).collect::<Vec<_>>().join(" ");
+        let full_command = iter::once(command).chain(split_job).collect::<Box<[_]>>().join(" ");
 
         if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
             // TODO: consider fnmatch wildcard for job args
@@ -218,13 +217,28 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&[&str]>) -> ProcessResult<
 
     let mut env_variables = Vec::with_capacity(10);
     let mut complained = false;
+    let mut job_index_extra: Option<usize> = None;
+
+    let has_backslash = |command: &str| -> bool { command.trim_end().ends_with('\\') };
 
     input
         .lines()
         .enumerate()
         .filter(|(_, line)| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .filter_map(|(idx, line)| {
+            if let Some(index) = job_index_extra {
+                if let Some(job_to_update) = tab.jobs.get_mut(index) {
+                    job_to_update.command.push_str(line);
+                }
+                if !has_backslash(line) {
+                    job_index_extra = None;
+                }
+                return None;
+            }
             if let Some(job) = parse_job(line, idx, job_args, env_variables.len(), tab.max_random_delay) {
+                if has_backslash(&job.command) {
+                    job_index_extra = Some(tab.jobs.len());
+                }
                 tab.jobs.push(job);
                 return None;
             }
