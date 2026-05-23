@@ -38,11 +38,13 @@ fn run() -> ProcessResult<()> {
     reset_sigproc()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
-        println!("Moving process to the background.");
+        println!("Moving process to the background."); // TODO: remove this line
         daemon(true, true).map_err(|_| CriticalError::Fork)?;
         init_syslog();
         set_primary_pid();
     } else {
+        // TODO: if no daemon selected it prints the job logs as well
+        // the original anacron printed those logs to syslog
         init_simplelog();
         set_primary_pid();
     }
