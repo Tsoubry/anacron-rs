@@ -16,7 +16,7 @@ pub const PROGRAM_NAME_UPPER: &str = "Anacron-rs";
 pub struct CliArgs<'cli> {
     pub anacrontab: &'cli str,
     pub force: bool,
-    pub jobs: Option<Vec<&'cli str>>,
+    pub jobs: Option<Box<[&'cli str]>>,
     pub no_daemon: bool,
     pub now: bool,
     pub quick_exit: bool,
@@ -70,7 +70,7 @@ impl CliArgs<'_> {
                     cli_args.serialize = true;
                 }
                 Opt::Short('d') => cli_args.no_daemon = true,
-                Opt::Short('q') => cli_args.quiet = true,
+                Opt::Short('q') => cli_args.quiet = true, // TODO: quiet doesn't do anything
                 Opt::Short('u') => cli_args.update_only = true,
                 Opt::Short('t') => match opts.value() {
                     Ok(value) => cli_args.anacrontab = value,
