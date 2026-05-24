@@ -3,9 +3,9 @@ use std::{
     ffi::CString,
     os::{
         fd::{AsFd as _, OwnedFd},
-        raw::{c_char, c_int},
+        raw::c_int,
     },
-    process, ptr,
+    process,
     rc::Rc,
     sync::{
         OnceLock,
@@ -20,7 +20,7 @@ use nix::{
         signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
         wait::{WaitPidFlag, WaitStatus, waitpid},
     },
-    unistd::{self, ForkResult, Pid, alarm, chdir, fork},
+    unistd::{self, ForkResult, Pid, alarm, chdir, execv, fork},
 };
 
 use crate::{
@@ -487,30 +487,17 @@ fn run_job(command: &str) -> ProcessResult<()> {
     reason = "Shell and arg1 are hardcoded cstring values that can't fail."
 )]
 fn run_command(command: &str) -> ProcessResult<()> {
-    const NULL: *mut c_char = ptr::null_mut();
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 
     if let Ok(c_str_command) = CString::new(command) {
-        // There is no execl in the nix crate.
+        // There is no execl in the nix crate, but execv is functionally the same.
+        // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>.
+        let result = execv(&shell, &[&shell, &arg1, &c_str_command]);
 
-        // SAFETY: use the EXACT same functionality as the original anacron to run a command.
-        // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
-        // but nothing critically bad can happen since every job is isolated in its own process.
-        unsafe {
-            let _return_code = libc::execl(
-                shell.as_ptr(),
-                shell.as_ptr(),
-                arg1.as_ptr(),
-                c_str_command.as_ptr(),
-                NULL,
-            );
-        }
-
-        // The code never actually reaches beyond this point in case execl is successfully called,
+        // The code never actually reaches beyond this point in case execv is successfully called,
         // regardless of whether the jobcommand fails or succeeds.
-        // I believe the implementation of execv in nix is wrong and never returns Err(Errno::last()).
-        return Err(CriticalError::ExeclRun);
+        return result.map(|_| ()).map_err(|_| CriticalError::ExeclRun);
     }
 
     Err(CriticalError::Command(Rc::from(command)))
