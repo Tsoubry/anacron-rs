@@ -475,7 +475,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
     sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)?;
 
-    disable_log(); // TODO: this isn't working correctly
+    disable_log();
 
     run_command(command)?;
 

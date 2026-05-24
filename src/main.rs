@@ -29,6 +29,8 @@ fn main() -> AppResult {
 fn run() -> ProcessResult<()> {
     seed_rng();
 
+    // TODO: add syslog message: Anacron started on 2026-05-24.
+
     let arguments = CliArgs::parse(argv::iter())?;
 
     if arguments.quick_exit {
@@ -42,9 +44,6 @@ fn run() -> ProcessResult<()> {
         init_syslog();
         set_primary_pid();
     } else {
-        // TODO: if no daemon selected it prints the job logs as well
-        // the original anacron printed those logs to syslog
-        // This is because there is no daemonize that changed the stdout to /dev/null and no syslog functionality
         init_simplelog();
         set_primary_pid();
     }
