@@ -51,7 +51,7 @@ Explain more
 - Fork process for each job
 - Daemon
 
-### Interesting and Very Weird Behavior in Execl
+### Interesting and Very Weird Behavior in Exec
 
 - See execv in Nix, it returns a Result<Infallible>. This is essentially a Result that will only error out.
 However due to how exec functions work they never return in case of successful execution.
@@ -81,6 +81,15 @@ Tools to try:
 - <https://github.com/uutils/coreutils/tree/37ac49ee35f52f8fad557911dba9f0e7f0b4ce1b/fuzz/uufuzz>
 
 ## Other Remarks
+
+- Lots of refactors were needed, sometimes it's better to start with something simple that works, refactor later.
+- Some guidelines when encountering ownership and borrowing issues:
+  - Use references if possible, but if you have larger structs with multiple fields and need lifetime annotations, reconsider.
+  - Especially for Error types, Rcs are much more interesting as you don't need to own anything and at
+  that point you don't care about performance anymore.
+  - Start with static Oncelock for global mutate once, read only everywhere data.
+  It's a double-edged sword, if you have solid control flow + order of operations they are great.
+  Can bite if not and you will have panics in your code. But you an always refactor later.
 
 ### Bugs
 
