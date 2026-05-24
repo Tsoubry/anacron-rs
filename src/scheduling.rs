@@ -186,30 +186,30 @@ pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
 }
 
 pub fn set_signal_handling() -> ProcessResult<()> {
-    let mut ss = SigSet::empty();
+    let mut sigset = SigSet::empty();
 
-    ss.clear();
-    ss.add(Signal::SIGALRM);
-    ss.add(Signal::SIGCHLD);
-    ss.add(Signal::SIGUSR1);
-    sigprocmask(SigmaskHow::SIG_BLOCK, Some(&ss), None).map_err(|_| CriticalError::SigProcMask)?;
+    sigset.clear();
+    sigset.add(Signal::SIGALRM);
+    sigset.add(Signal::SIGCHLD);
+    sigset.add(Signal::SIGUSR1);
+    sigprocmask(SigmaskHow::SIG_BLOCK, Some(&sigset), None).map_err(|_| CriticalError::SigProcMask)?;
 
     setup_sig_handler(
         Signal::SIGALRM,
         SigHandler::Handler(handle_sigalrm),
-        ss,
+        sigset,
         SaFlags::empty(),
     )?;
     setup_sig_handler(
         Signal::SIGCHLD,
         SigHandler::Handler(handle_sigchld),
-        ss,
+        sigset,
         SaFlags::SA_NOCLDSTOP,
     )?;
     setup_sig_handler(
         Signal::SIGUSR1,
         SigHandler::Handler(handle_sigusr1),
-        ss,
+        sigset,
         SaFlags::empty(),
     )?;
 
@@ -229,13 +229,13 @@ fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
 }
 
 fn wait_signal() -> ProcessResult<()> {
-    let mut ss = SigSet::empty();
+    let mut sigset = SigSet::empty();
 
-    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut ss)).map_err(|_| CriticalError::SigProcMask)?;
-    ss.remove(Signal::SIGALRM);
-    ss.remove(Signal::SIGCHLD);
-    ss.remove(Signal::SIGUSR1);
-    ss.suspend().map_err(|_| CriticalError::SigSet)?;
+    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut sigset)).map_err(|_| CriticalError::SigProcMask)?;
+    sigset.remove(Signal::SIGALRM);
+    sigset.remove(Signal::SIGCHLD);
+    sigset.remove(Signal::SIGUSR1);
+    sigset.suspend().map_err(|_| CriticalError::SigSet)?;
 
     Ok(())
 }
