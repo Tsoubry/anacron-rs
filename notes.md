@@ -75,9 +75,6 @@ It was also mingled together with the actual job running code.
 
 Tools to try:
 
-- <https://github.com/google/oss-fuzz>
-- <https://github.com/google/clusterfuzz>
-- <https://github.com/AFLplusplus/AFLplusplus>
 - <https://github.com/uutils/coreutils/tree/37ac49ee35f52f8fad557911dba9f0e7f0b4ce1b/fuzz/uufuzz>
 
 ## Other Remarks
@@ -90,12 +87,14 @@ Tools to try:
   - Start with static Oncelock for global mutate once, read only everywhere data.
   It's a double-edged sword, if you have solid control flow + order of operations they are great.
   Can bite if not and you will have panics in your code. But you an always refactor later.
+  - Once you have your structure where you use e.g. &Job,
+  it's very difficult to refactor when you need to add new fields with mutability.
+  Interior mutability (Cell) to the rescue, which worked perfectly for me and didn't risk any mistakes due to control flow.
 
 ### Bugs
 
 To solve or not to solve?
 
-- <https://github.com/cronie-crond/cronie/issues/122>
 - There seemed to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
 This is also reported by some other community member, but isn't fixed yet.
 - The rng initialization method uses a seed that overflows the max size srandom expects because it uses current microseconds.

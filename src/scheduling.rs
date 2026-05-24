@@ -261,21 +261,13 @@ fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags:
     Ok(())
 }
 
-pub fn wait_jobs(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, year, month, day_of_month)?
-        {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
             return Ok(true);
         }
     }
@@ -283,17 +275,11 @@ pub fn wait_jobs(
     Ok(false)
 }
 
-pub fn wait_children(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
+pub fn wait_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
         if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
@@ -303,16 +289,10 @@ pub fn wait_children(
     Ok(())
 }
 
-fn orderly_termination(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+fn orderly_termination(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     debug!("Received SIGUSR1");
     GOT_SIGUSR1.store(false, Ordering::Relaxed);
-    wait_children(job_array, running_jobs, year, month, day_of_month)?;
+    wait_children(job_array, running_jobs, start)?;
     debug!("Exited");
     Ok(true)
 }
@@ -325,11 +305,9 @@ pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &St
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, start.year, start.month, start.day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, start.year, start.month, start.day_of_month)?
-        {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
             return Ok(true);
         }
     }
@@ -375,19 +353,18 @@ fn signal_to_exitcode(signal: Signal) -> i32 {
         .unwrap_or(SIGNAL_EXIT_CODE_START)
 }
 
-fn tend_job(
-    job: &Job,
-    status: i32,
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
+fn tend_job(job: &Job, status: i32, running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     let fd = job
         .file_descriptor
         .take()
         .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
-    update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
+    update_timestamp_file(
+        fd,
+        Rc::clone(&job.identifier),
+        start.year,
+        start.month,
+        start.day_of_month,
+    )?;
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
@@ -403,19 +380,13 @@ fn tend_job(
     Ok(())
 }
 
-fn tend_children(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
+fn tend_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array {
         if let Some(pid) = job.pid.get()
             && let Some(status) = xwait(pid)?
         {
-            tend_job(job, status, running_jobs, year, month, day_of_month)?;
+            tend_job(job, status, running_jobs, start)?;
         }
     }
 
