@@ -32,7 +32,7 @@ use crate::{
     },
     logging::disable_log,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
-    tabfile::{Job, Period, get_environment_variables},
+    tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
 };
 
 const SIGNAL_EXIT_CODE_START: i32 = 128;
@@ -456,20 +456,20 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
     Err(CriticalError::SetEnv)
 }
 
-fn setup_env(job: &Job) -> ProcessResult<()> {
-    for env in get_environment_variables(job.env_variables_stop_at)? {
+fn setup_env(job: &Job, env_vars: &EnvVars) -> ProcessResult<()> {
+    for env in get_environment_variables_slice(env_vars, job.env_variables_stop_at)? {
         x_put_env(env.as_str())?;
     }
 
     Ok(())
 }
 
-pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
-    let _hostname = unistd::gethostname().unwrap_or("unknown machine".into());
+pub fn launch_job(job: &Job, env_vars: &EnvVars, running_jobs: &mut usize) -> ProcessResult<()> {
+    let _hostname = unistd::gethostname().unwrap_or("unknown machine".into()); // TODO: unused
 
     // Setup the environment for the job according to /etc/anacrontab.
     // This could be done with execve in run_job but then the place where it can fail is not here.
-    setup_env(job)?;
+    setup_env(job, env_vars)?;
 
     // SAFETY: forking in order to start the job in another process.
     // This is fine since no weird other things are happening and this is single-threaded.

@@ -19,7 +19,7 @@ use crate::{
         explain_intentions, fake_jobs, launch_job, reset_sigproc, set_primary_pid, set_signal_handling, time_till,
         wait_children, wait_jobs, xsleep,
     },
-    tabfile::{parse_anacrontab, set_environment_variables},
+    tabfile::parse_anacrontab,
 };
 
 fn main() -> AppResult {
@@ -53,7 +53,6 @@ fn run() -> ProcessResult<()> {
     ensure_utf8_locale();
 
     let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_deref())?;
-    set_environment_variables(env_vars)?;
     let jobs = tab.arrange_jobs(&arguments)?;
 
     if arguments.testing_only {
@@ -89,7 +88,7 @@ fn run() -> ProcessResult<()> {
             return Ok(());
         }
 
-        launch_job(job, &mut running_jobs)?;
+        launch_job(job, &env_vars, &mut running_jobs)?;
     }
 
     wait_children(&jobs, &mut running_jobs, year, month, day)?;

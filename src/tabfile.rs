@@ -1,4 +1,4 @@
-use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc, sync::OnceLock};
+use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc};
 
 use log::warn;
 use nix::unistd::Pid;
@@ -9,9 +9,6 @@ use crate::{
     ops::get_unbiased_rand,
     scheduling::consider_job,
 };
-
-// TODO: it's possible to get rid of this global oncelock
-static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
 
 #[derive(Debug, PartialEq)]
 pub enum Period {
@@ -38,7 +35,7 @@ impl TryFrom<&str> for Period {
     }
 }
 
-type EnvVars = Box<[String]>;
+pub type EnvVars = Box<[String]>;
 
 pub struct Job {
     pub arg_num: isize,
@@ -276,18 +273,8 @@ fn execution_order(job1: &Job, job2: &Job, now: bool) -> Ordering {
     job1.tab_line.cmp(&job2.tab_line)
 }
 
-pub fn get_environment_variables(stop_at: usize) -> ProcessResult<&'static [String]> {
-    ENVIRONMENT_VARIABLES
-        .get()
-        .and_then(|all_env_vars| all_env_vars.get(..stop_at))
-        .ok_or(CriticalError::EnvVarGetSet)
-}
-
-pub fn set_environment_variables(env_vars: EnvVars) -> ProcessResult<()> {
-    ENVIRONMENT_VARIABLES
-        .set(env_vars)
-        .or(Err(CriticalError::EnvVarGetSet))?;
-    Ok(())
+pub fn get_environment_variables_slice(env_vars: &EnvVars, stop_at: usize) -> ProcessResult<&[String]> {
+    env_vars.get(..stop_at).ok_or(CriticalError::EnvVarGet)
 }
 
 fn valid_identifier(raw_ident: &str) -> bool {
@@ -539,7 +526,6 @@ mod tests {
         assert!(tab_result.is_ok());
 
         if let Ok((tab2, env_vars, complained)) = tab_result {
-            assert!(set_environment_variables(env_vars).is_ok());
             assert_eq!(tab2.max_random_delay, Some(30));
             assert_eq!(tab2.start_hours, Some(6));
             assert_eq!(tab2.start_hours_end, Some(14));
@@ -550,14 +536,14 @@ mod tests {
             assert!(!complained);
 
             if let Some(first_job) = tab2.jobs.first()
-                && let Ok(vars) = get_environment_variables(first_job.env_variables_stop_at)
+                && let Ok(vars) = get_environment_variables_slice(&env_vars, first_job.env_variables_stop_at)
             {
                 assert_eq!(vars.first().map(|s| s.as_str()), Some("SHELL=/bin/sh"));
                 assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=a"));
             }
 
             if let Some(third_job) = tab2.jobs.get(2)
-                && let Ok(vars) = get_environment_variables(third_job.env_variables_stop_at)
+                && let Ok(vars) = get_environment_variables_slice(&env_vars, third_job.env_variables_stop_at)
             {
                 assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=b"));
             }

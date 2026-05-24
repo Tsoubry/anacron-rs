@@ -15,7 +15,7 @@ pub enum CriticalError {
     Arg(Rc<str>),
     ArgParse,
     Command(Rc<str>),
-    EnvVarGetSet,
+    EnvVarGet,
     ExeclRun,
     FailedTests,
     Fcntl,
@@ -48,9 +48,9 @@ impl fmt::Display for CriticalError {
             }
             Self::ArgParse => write!(f, "argument parsing error"),
             Self::Command(cmd) => write!(f, "invalid command: {cmd}"),
-            Self::EnvVarGetSet => write!(
+            Self::EnvVarGet => write!(
                 f,
-                "An error occurred when trying to get or set environment variables. This should never happen!"
+                "An error occurred when trying to get environment variable. This should never happen!"
             ),
             Self::ExeclRun => write!(f, "execl() error"),
             Self::FailedTests => write!(f, "Testing failed!"),
