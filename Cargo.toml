@@ -4,9 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 glob = "0.3"
 libc = "0.2"
 nix = { version = "0.30", features = ["fs", "signal", "user"] }
 rand = "0.9"
 regex = "1"
+syslog = "7"
