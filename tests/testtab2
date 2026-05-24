@@ -8,6 +8,7 @@ HOME=/root
 LOGNAME=root
 RANDOM_DELAY=0
 # Anacron jobs will start between 6am and 8am.
+NO_MAIL_OUTPUT=true
 START_HOURS_RANGE=6-14
 
 # These replace cron's entries
