@@ -38,12 +38,13 @@ fn run() -> ProcessResult<()> {
     reset_sigproc()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
-        daemon(true, true).map_err(|_| CriticalError::Fork)?;
+        daemon(true, false).map_err(|_| CriticalError::Fork)?;
         init_syslog();
         set_primary_pid();
     } else {
         // TODO: if no daemon selected it prints the job logs as well
         // the original anacron printed those logs to syslog
+        // This is because there is no daemonize that changed the stdout to /dev/null and no syslog functionality
         init_simplelog();
         set_primary_pid();
     }
