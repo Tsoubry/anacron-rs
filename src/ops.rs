@@ -60,7 +60,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 // Attempts to put an exclusive `fcntl()` lock on file `fd`.
 #[allow(
     clippy::cast_possible_truncation,
-    reason = "safe downcast for low numbered flock args"
+    reason = "Safe downcast for low numbered flock args."
 )]
 pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
     let flock = libc::flock {
@@ -154,7 +154,7 @@ pub fn seed_rng() {
 // It's not worth the dependency to the rand crate for calculating only a single random.
 #[allow(
     clippy::arithmetic_side_effects,
-    reason = "division by zero is impossible due to (u32 + 1), divisor can't be 0 either"
+    reason = "Division by zero is impossible due to (u32 + 1), divisor can't be 0 either."
 )]
 pub fn get_unbiased_rand(max_in: u32) -> u32 {
     let max = i32::try_from(max_in).unwrap_or_default();

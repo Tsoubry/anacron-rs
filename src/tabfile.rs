@@ -6,6 +6,7 @@ use nix::unistd::Pid;
 use crate::{
     cli::{CliArgs, PROGRAM_NAME_UPPER},
     error::{CriticalError, ProcessResult},
+    gregor::Start,
     ops::get_unbiased_rand,
     scheduling::consider_job,
 };
@@ -58,19 +59,20 @@ pub struct Anacrontab {
 }
 
 impl Anacrontab {
-    pub fn arrange_jobs(mut self, cli_args: &CliArgs) -> ProcessResult<Box<[Job]>> {
+    pub fn arrange_jobs(mut self, cli_args: &CliArgs, start: &Start) -> ProcessResult<Box<[Job]>> {
         let mut idx = 0;
 
         while idx < self.jobs.len() {
             #[allow(
                 clippy::indexing_slicing,
-                reason = "bounds checking is not needed because idx is always smaller than the vector length"
+                reason = "Bounds checking is not needed because idx is always smaller than the vector length."
             )]
             let job = &self.jobs[idx];
 
             let job_fd = consider_job(
                 job,
                 cli_args,
+                start,
                 self.preferred_hour,
                 self.start_hours,
                 self.start_hours_end,
