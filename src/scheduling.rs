@@ -128,7 +128,7 @@ pub fn consider_job(
             && (ts.hour() < start_hours_defined || ts.hour() >= end_hours_defined)
         {
             debug!(
-                "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
+                "The job `{}` falls out of the {:02}:00-{:02}:00 hours range, skipping.",
                 &job.identifier, start_hours_defined, end_hours_defined
             );
             return Ok(None);
@@ -139,7 +139,7 @@ pub fn consider_job(
     if lock_file(fd.as_fd())? {
         Ok(Some(fd))
     } else {
-        info!("Job `{}' locked by another anacron - skipping.", job.identifier);
+        info!("Job `{}` locked by another anacron - skipping.", job.identifier);
         Ok(None)
     }
 }
@@ -155,7 +155,7 @@ pub fn get_primary_pid() -> u32 {
 #[allow(clippy::needless_pass_by_value, reason = "False positive.")]
 pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
-    info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}.");
+    info!("Updated timestamp for job `{ident}` to {year:04}{month:02}{day_of_month:02}.");
     Ok(())
 }
 
@@ -174,9 +174,9 @@ pub fn fake_jobs(jobs: Box<[Job]>, start: &Start) -> ProcessResult<()> {
 pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     for job in jobs {
         if now {
-            info!("Will run job {}.", job.identifier);
+            info!("Will run job `{}`.", job.identifier);
         } else {
-            info!("Will run job `{}' in {} min.", job.identifier, job.delay);
+            info!("Will run job `{}` in {} min.", job.identifier, job.delay);
         }
     }
 
@@ -330,7 +330,7 @@ pub fn time_till(start: &Start, delay: u32, now: bool, job_ident: &str) -> u32 {
     }
 
     if job_time.saturating_sub(time_now) > 3600 * 24 {
-        info!("System time manipulation detected, job `{job_ident}' will run immediately");
+        info!("System time manipulation detected, job `{job_ident}` will run immediately");
         return 0;
     }
 
