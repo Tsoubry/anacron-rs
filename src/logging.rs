@@ -30,6 +30,7 @@ pub static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
 
 static LOGGER: SimpleLogger = SimpleLogger;
 
+// TODO: rename to ForegroundLogger
 struct SimpleLogger;
 
 impl Log for SimpleLogger {
@@ -62,7 +63,7 @@ struct Logger3164 {
 
 #[allow(
     clippy::expect_used,
-    reason = "Deadlocks are not expected and we to unwrap since it's very difficult to fix things at this point."
+    reason = "Deadlocks are not expected and we unwrap since it's very difficult to fix things at this point."
 )]
 impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {

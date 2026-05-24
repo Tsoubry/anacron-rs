@@ -65,8 +65,9 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 
 ## Differences with the Original Anacron
 
-- No Sendmail functionality. I thought it was stupid and an old construct.
-It was also mingled together with the actual job running code.
+- No sendmail functionality, I think it's an old, dated construct that no one uses anymore.
+When running in no_daemon mode the functionality is the same as having set NO_MAIL_OUTPUT=true.
+Setting this variable is no longer necessary.
 - Binary sizes are different
   - original: 34kb, but it uses libc a lot with is dynamically linked.
   - anacron-rs release: ~440kb, it only uses limited functionality from libc.
@@ -97,7 +98,7 @@ Tools to try:
   it's very difficult to refactor when you need to add new fields with mutability.
   Interior mutability (Cell) to the rescue, which worked perfectly for me and didn't risk any mistakes due to control flow.
 
-### Bugs
+### Bugs in the Original Anacron I Found
 
 To solve or not to solve?
 
