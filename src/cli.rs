@@ -10,7 +10,7 @@ pub const PROGRAM_NAME_UPPER: &str = "Anacron-rs";
 
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "False positive, doesn't apply for the args struct"
+    reason = "False positive, doesn't apply for the args struct."
 )]
 #[derive(Debug)]
 pub struct CliArgs<'cli> {
@@ -56,7 +56,7 @@ impl CliArgs<'_> {
         while let Some(opt) = opts.next_opt().map_err(|_| CriticalError::ArgParse)? {
             #[allow(
                 clippy::wildcard_enum_match_arm,
-                reason = "Other options should always return an error on purpose"
+                reason = "Other options should always return an error on purpose."
             )]
             match opt {
                 Opt::Short('h') => {

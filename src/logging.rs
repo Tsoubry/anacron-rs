@@ -62,7 +62,7 @@ struct Logger3164 {
 
 #[allow(
     clippy::expect_used,
-    reason = "Deadlocks are not expected and we to unwrap since it's very difficult to fix things at this point"
+    reason = "Deadlocks are not expected and we to unwrap since it's very difficult to fix things at this point."
 )]
 impl Log for Logger3164 {
     fn enabled(&self, metadata: &Metadata) -> bool {
@@ -113,7 +113,7 @@ pub fn disable_log() {
     LOG_ENABLED.store(false, Ordering::Relaxed);
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "False positive")]
+#[allow(clippy::needless_pass_by_value, reason = "False positive.")]
 fn warn_no_logging(error: Box<dyn error::Error>) {
     println!("Warning: no working logging functionality in place! Cause: {error}");
 }

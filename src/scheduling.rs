@@ -26,10 +26,7 @@ use nix::{
 use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::{
-        day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds, get_start_date,
-        get_start_day, get_start_seconds,
-    },
+    gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
     logging::disable_log,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
@@ -50,6 +47,7 @@ type Exit = bool;
 pub fn consider_job(
     job: &Job,
     cli_args: &CliArgs,
+    start: &Start,
     preferred_hour: Option<u32>,
     start_hours: Option<u32>,
     start_hours_end: Option<u32>,
@@ -60,9 +58,10 @@ pub fn consider_job(
     if let Ok(buf) = read_timestamp_file(fd.as_fd())
         && !cli_args.force
     {
-        let day_number = day_num(parse_bytes_ymd(buf));
+        let (year, month, day) = parse_bytes_ymd(buf);
+        let day_number = day_num(year, month, day);
 
-        let day_delta = get_start_day().saturating_sub(day_number);
+        let day_delta = start.day.saturating_sub(day_number);
 
         let period_days = match job.period {
             Period::Days(days) => days,
@@ -108,7 +107,7 @@ pub fn consider_job(
             }
         }
 
-        let jobtime = get_start_seconds().saturating_add(i64::from(job.delay).saturating_mul(60));
+        let jobtime = start.seconds.saturating_add(i64::from(job.delay).saturating_mul(60));
 
         let ts = parse_timestamp(jobtime)?;
 
@@ -124,13 +123,13 @@ pub fn consider_job(
             return Ok(None);
         }
 
-        if let (Some(start), Some(end)) = (start_hours, start_hours_end)
+        if let (Some(start_hours_defined), Some(end_hours_defined)) = (start_hours, start_hours_end)
             && !cli_args.now
-            && (ts.hour() < start || ts.hour() >= end)
+            && (ts.hour() < start_hours_defined || ts.hour() >= end_hours_defined)
         {
             debug!(
                 "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
-                &job.identifier, start, end
+                &job.identifier, start_hours_defined, end_hours_defined
             );
             return Ok(None);
         }
@@ -140,7 +139,7 @@ pub fn consider_job(
     if lock_file(fd.as_fd())? {
         Ok(Some(fd))
     } else {
-        info!("Job `{}' locked by another anacron - skipping", job.identifier);
+        info!("Job `{}' locked by another anacron - skipping.", job.identifier);
         Ok(None)
     }
 }
@@ -153,21 +152,20 @@ pub fn get_primary_pid() -> u32 {
     PRIMARY_PID.load(Ordering::Relaxed)
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "False positive")]
+#[allow(clippy::needless_pass_by_value, reason = "False positive.")]
 pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
-    info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}");
+    info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}.");
     Ok(())
 }
 
-pub fn fake_jobs(jobs: Box<[Job]>) -> ProcessResult<()> {
+pub fn fake_jobs(jobs: Box<[Job]>, start: &Start) -> ProcessResult<()> {
     for job in jobs {
-        let (year, month, day) = get_start_date();
         let fd = job
             .file_descriptor
             .take()
             .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
-        fake_job(job.identifier, fd, year, month, day)?;
+        fake_job(job.identifier, fd, start.year, start.month, start.day_of_month)?;
     }
 
     Ok(())
@@ -176,14 +174,14 @@ pub fn fake_jobs(jobs: Box<[Job]>) -> ProcessResult<()> {
 pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     for job in jobs {
         if now {
-            info!("Will run job {}", job.identifier);
+            info!("Will run job {}.", job.identifier);
         } else {
             info!("Will run job `{}' in {} min.", job.identifier, job.delay);
         }
     }
 
     if serialize && !jobs.is_empty() {
-        info!("Jobs will be executed sequentially");
+        info!("Jobs will be executed sequentially.");
     }
 }
 
@@ -220,7 +218,7 @@ pub fn set_signal_handling() -> ProcessResult<()> {
 
 #[allow(
     clippy::arithmetic_side_effects,
-    reason = "calculating date from ascii characters is unittested"
+    reason = "Calculating date from ascii characters is unittested."
 )]
 fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
     let digit = |byte: u8| i32::from(byte - b'0');
@@ -319,14 +317,7 @@ fn orderly_termination(
     Ok(true)
 }
 
-pub fn xsleep(
-    secs: u32,
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     if secs == 0 {
         return Ok(false);
     }
@@ -334,10 +325,10 @@ pub fn xsleep(
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start.year, start.month, start.day_of_month)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, year, month, day_of_month)?
+            && orderly_termination(job_array, running_jobs, start.year, start.month, start.day_of_month)?
         {
             return Ok(true);
         }
@@ -347,15 +338,14 @@ pub fn xsleep(
     Ok(false)
 }
 
-pub fn time_till(delay: u32, now: bool, job_ident: &str) -> u32 {
+pub fn time_till(start: &Start, delay: u32, now: bool, job_ident: &str) -> u32 {
     if now {
         return 0;
     }
 
     let time_now = get_current_seconds();
-    let start_seconds = get_start_seconds();
 
-    let job_time = start_seconds.saturating_add(i64::from(delay).saturating_mul(60));
+    let job_time = start.seconds.saturating_add(i64::from(delay).saturating_mul(60));
 
     if job_time < time_now {
         return 0;
@@ -438,7 +428,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
         let (key, unstripped_value) = env_string.split_at(index);
         #[allow(
             clippy::string_slice,
-            reason = "wrong utf-8 char slicing on index doesn't happen on '=' char"
+            reason = "Wrong utf-8 char slicing on index doesn't happen on '=' char."
         )]
         let value = &unstripped_value[1..];
 
@@ -523,7 +513,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
 #[allow(
     clippy::unwrap_used,
-    reason = "shell and arg1 are hardcoded cstring values that can't fail"
+    reason = "Shell and arg1 are hardcoded cstring values that can't fail."
 )]
 fn run_command(command: &str) -> ProcessResult<()> {
     const NULL: *mut c_char = ptr::null_mut();

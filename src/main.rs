@@ -12,7 +12,7 @@ use nix::unistd::daemon;
 use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
-    gregor::record_start_date,
+    gregor::Start,
     logging::{init_simplelog, init_syslog},
     ops::{ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
@@ -48,12 +48,12 @@ fn run() -> ProcessResult<()> {
         set_primary_pid();
     }
 
-    let (year, month, day) = record_start_date();
+    let start = Start::record();
 
     ensure_utf8_locale();
 
     let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_deref())?;
-    let jobs = tab.arrange_jobs(&arguments)?;
+    let jobs = tab.arrange_jobs(&arguments, &start)?;
 
     if arguments.testing_only {
         if complained {
@@ -66,7 +66,7 @@ fn run() -> ProcessResult<()> {
     ensure_spool_dir(arguments.spooldir)?;
 
     if arguments.update_only {
-        fake_jobs(jobs)?;
+        fake_jobs(jobs, &start)?;
         return Ok(());
     }
 
@@ -79,19 +79,19 @@ fn run() -> ProcessResult<()> {
     let mut running_jobs: usize = 0;
 
     for job in &jobs {
-        let till_secs = time_till(job.delay, arguments.now, &job.identifier);
-        if xsleep(till_secs, &jobs, &mut running_jobs, year, month, day)? {
+        let till_secs = time_till(&start, job.delay, arguments.now, &job.identifier);
+        if xsleep(till_secs, &jobs, &mut running_jobs, &start)? {
             return Ok(());
         }
 
-        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, year, month, day)? {
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, start.year, start.month, start.day_of_month)? {
             return Ok(());
         }
 
         launch_job(job, &env_vars, &mut running_jobs)?;
     }
 
-    wait_children(&jobs, &mut running_jobs, year, month, day)?;
+    wait_children(&jobs, &mut running_jobs, start.year, start.month, start.day_of_month)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
