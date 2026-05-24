@@ -50,6 +50,7 @@ Explain more
 
 - Fork process for each job
 - Daemon
+- Exec
 
 ### Interesting and Very Weird Behavior in Exec
 
@@ -66,10 +67,15 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 
 - No Sendmail functionality. I thought it was stupid and an old construct.
 It was also mingled together with the actual job running code.
-- Binary sizes + reasons.
+- Binary sizes are different
+  - original: 34kb, but it uses libc a lot with is dynamically linked.
+  - anacron-rs release: ~440kb, it only uses limited functionality from libc.
+  Most of the binary is the Rust std lib, which has many extra safety guarantees.
+  - minified anacron-rs: ~190kb, this requires nightly rust and some special features.
+- Idle memory usage: almost exactly the same between variants (around 300kb).
 - Code size:
   - Anacron: ~ 2100 lines
-  - Anacron-rs: ~ 1700 lines
+  - Anacron-rs: ~ 1600 lines
 
 ## Fuzzing
 
