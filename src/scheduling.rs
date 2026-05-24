@@ -546,7 +546,7 @@ mod tests {
         unsafe {
             match fork().unwrap() {
                 ForkResult::Child => {
-                    // the command itself actually doesn't matter, will succeed with /bin/false too.
+                    // The command itself actually doesn't matter, will succeed with /bin/false too.
                     assert!(run_command("/bin/true").is_ok());
                 }
                 ForkResult::Parent { .. } => (),
