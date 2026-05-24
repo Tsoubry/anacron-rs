@@ -84,14 +84,14 @@ fn run() -> ProcessResult<()> {
             return Ok(());
         }
 
-        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, start.year, start.month, start.day_of_month)? {
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, &start)? {
             return Ok(());
         }
 
         launch_job(job, &env_vars, &mut running_jobs)?;
     }
 
-    wait_children(&jobs, &mut running_jobs, start.year, start.month, start.day_of_month)?;
+    wait_children(&jobs, &mut running_jobs, &start)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 
