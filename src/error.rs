@@ -43,7 +43,7 @@ impl fmt::Display for CriticalError {
             Self::Arg(opt) => {
                 write!(
                     f,
-                    "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
+                    "anacron: invalid option: {opt}\ntype: `anacron -h` for more information"
                 )
             }
             Self::ArgParse => write!(f, "argument parsing error"),
@@ -58,7 +58,7 @@ impl fmt::Display for CriticalError {
             Self::Fork => write!(f, "can't fork process!"),
             Self::GetFileDescriptor(ident) => write!(
                 f,
-                "Can't get file descriptor for job: {ident}. This should never happen!"
+                "Can't get file descriptor for job: `{ident}`. This should never happen!"
             ),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
@@ -75,9 +75,9 @@ impl fmt::Display for CriticalError {
             Self::TsFileCloseOnExec(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path}: {errno}")
             }
-            Self::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
+            Self::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job `{ident}`"),
             Self::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path}: {err}"),
-            Self::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
+            Self::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job `{ident}`"),
             Self::WaitPid(errno) => write!(f, "waitpid() error: {errno}"),
         }?;
 
