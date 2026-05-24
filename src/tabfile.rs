@@ -10,6 +10,7 @@ use crate::{
     scheduling::consider_job,
 };
 
+// TODO: it's possible to get rid of this global oncelock
 static ENVIRONMENT_VARIABLES: OnceLock<EnvVars> = OnceLock::new();
 
 #[derive(Debug, PartialEq)]

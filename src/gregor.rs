@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use chrono::{DateTime, Datelike as _, Local};
 use log::debug;
 
+// TODO: do all of these still need to be global statics?
 static START: OnceLock<DateTime<Local>> = OnceLock::new();
 static START_SECONDS: OnceLock<i64> = OnceLock::new();
 static START_DAY: OnceLock<i32> = OnceLock::new();
