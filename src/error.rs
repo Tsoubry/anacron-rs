@@ -4,6 +4,7 @@ use std::{
     rc::Rc,
 };
 
+use log::error;
 use nix::errno::Errno;
 
 use crate::scheduling::get_primary_pid;
@@ -104,7 +105,7 @@ impl Termination for AppResult {
         match self.0 {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("{err}");
+                error!("{err}");
                 ExitCode::FAILURE
             }
         }

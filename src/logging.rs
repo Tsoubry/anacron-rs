@@ -11,9 +11,15 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
-// The logger is implemented in a slightly different way as the original anacron.
-// There is either a simplelogger (printing to stdout/stderr) or the syslogger.
-// The in_background variable was removed.
+// TODO: refactor entirely
+// always syslog things.
+// single logger only
+// print to terminal after syslogger, depending on no_daemon/in_background/...
+
+// requirements:
+// print foreground (in_background)?
+// quiet?
+// complain vs explain
 
 // Note: I choose to have a fixed, hardcoded value for my logging,
 // based on whether it was compiled with debug or release.
@@ -30,7 +36,6 @@ pub static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
 
 static LOGGER: SimpleLogger = SimpleLogger;
 
-// TODO: rename to ForegroundLogger
 struct SimpleLogger;
 
 impl Log for SimpleLogger {
@@ -42,7 +47,11 @@ impl Log for SimpleLogger {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            println!("{}", record.args());
+            if record.level() == Level::Error {
+                eprintln!("{}", record.args());
+            } else {
+                println!("{}", record.args());
+            }
         }
     }
 }
@@ -52,6 +61,7 @@ impl Log for SimpleLogger {
 struct SyslogFormatter;
 
 impl<T: Display> LogFormat<T> for SyslogFormatter {
+    // TODO: is severity correct? We use white color for informational, original uses blue.
     fn format<W: io::Write>(&self, w: &mut W, severity: Severity, message: T) -> SyslogResult<()> {
         write!(w, "<{}>{}", Facility::LOG_CRON as u8 | severity as u8, message).map_err(SyslogError::Write)
     }
@@ -75,7 +85,7 @@ impl Log for Logger3164 {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            let message = format!("{}", record.args());
+            let message = format!("{}", record.args()); // TODO: why? Maybe just logger.err(record.args()) and with default 3164 formatter?
             let mut logger = self.logger.lock().expect("Can't acquire mutex for logger!");
             match record.level() {
                 Level::Error => logger.err(message),
