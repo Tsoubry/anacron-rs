@@ -29,8 +29,6 @@ fn main() -> AppResult {
 fn run() -> ProcessResult<()> {
     seed_rng();
 
-    // TODO: add syslog message: Anacron started on 2026-05-24.
-
     let arguments = CliArgs::parse(argv::iter())?;
 
     if arguments.quick_exit {

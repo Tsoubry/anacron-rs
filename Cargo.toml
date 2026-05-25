@@ -22,7 +22,6 @@ log = { version = "0.4.29", features = [
 ] }
 nix = { version = "0.31.3", default-features = false, features = [
     "fs",
-    "hostname",
     "process",
     "user",
     "signal",
