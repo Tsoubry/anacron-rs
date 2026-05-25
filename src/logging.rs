@@ -11,8 +11,7 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
-// Note: I choose to have a fixed, hardcoded value for my logging,
-// based on whether it was compiled with debug or release.
+// Note: fixed, hardcoded value for logging, based on whether it was compiled with debug or release.
 cfg_select! {
     debug_assertions => {
         const LEVELFILTER: LevelFilter = LevelFilter::Debug;
@@ -27,7 +26,7 @@ pub static QUIET_LOG: AtomicBool = AtomicBool::new(false);
 pub static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 // Something is wrong with the Formatter3164 of Syslog, using it causes duplicates of hostname, process and pid.
-// So I have to adapt it :-\
+// This is a custom implementation.
 struct SyslogFormatter;
 
 impl<T: Display> LogFormat<T> for SyslogFormatter {
@@ -55,13 +54,12 @@ impl Log for AnacronLogger {
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
             if let Some(logger) = &self.logger {
-                let message = format!("{}", record.args()); // TODO: why? Maybe just logger.err(record.args()) and with default 3164 formatter?
                 let mut syslogger = logger.lock().expect("Can't acquire mutex for logger!");
                 match record.level() {
-                    Level::Error => syslogger.err(message),
-                    Level::Warn => syslogger.warning(message),
-                    Level::Info => syslogger.info(message),
-                    Level::Debug | Level::Trace => syslogger.debug(message),
+                    Level::Error => syslogger.err(record.args()),
+                    Level::Warn => syslogger.warning(record.args()),
+                    Level::Info => syslogger.info(record.args()),
+                    Level::Debug | Level::Trace => syslogger.debug(record.args()),
                 }
                 .expect("Can't format logs");
             }
