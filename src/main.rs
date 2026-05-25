@@ -13,7 +13,7 @@ use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
     gregor::Start,
-    logging::{init_simplelog, init_syslog},
+    logging::{init_logger, set_log_in_background, set_quiet_log},
     ops::{ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, reset_sigproc, set_primary_pid, set_signal_handling, time_till,
@@ -35,16 +35,19 @@ fn run() -> ProcessResult<()> {
         return Ok(());
     }
 
+    if arguments.quiet {
+        set_quiet_log();
+    }
+
     reset_sigproc()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
         daemon(true, false).map_err(|_| CriticalError::Fork)?;
-        init_syslog();
-        set_primary_pid();
-    } else {
-        init_simplelog();
-        set_primary_pid();
+        set_log_in_background();
     }
+
+    init_logger();
+    set_primary_pid();
 
     let start = Start::record();
 

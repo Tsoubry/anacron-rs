@@ -27,7 +27,7 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
-    logging::disable_log,
+    logging::set_log_in_background,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
 };
@@ -473,7 +473,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
     sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)?;
 
-    disable_log();
+    set_log_in_background();
 
     run_command(command)?;
 

@@ -77,6 +77,10 @@ Setting this variable is no longer necessary.
 - Code size:
   - Anacron: ~ 2100 lines
   - Anacron-rs: ~ 1600 lines
+- Logger setup vs the original Anacron is slightly different:
+  - explain() is an info! in Rust
+  - complain() is not an error message but a warn! in Rust
+  - die() is equal to a CriticalError and will log an error! in Rust
 
 ## Fuzzing
 
