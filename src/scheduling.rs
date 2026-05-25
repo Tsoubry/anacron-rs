@@ -20,7 +20,7 @@ use nix::{
         signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
         wait::{WaitPidFlag, WaitStatus, waitpid},
     },
-    unistd::{self, ForkResult, Pid, alarm, chdir, execv, fork},
+    unistd::{ForkResult, Pid, alarm, chdir, execv, fork},
 };
 
 use crate::{
@@ -426,8 +426,6 @@ fn setup_env(job: &Job, env_vars: &EnvVars) -> ProcessResult<()> {
 }
 
 pub fn launch_job(job: &Job, env_vars: &EnvVars, running_jobs: &mut usize) -> ProcessResult<()> {
-    let _hostname = unistd::gethostname().unwrap_or("unknown machine".into()); // TODO: unused
-
     // Setup the environment for the job according to /etc/anacrontab.
     // This could be done with execve in run_job but then the place where it can fail is not here.
     setup_env(job, env_vars)?;

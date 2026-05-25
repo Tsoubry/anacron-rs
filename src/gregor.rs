@@ -4,7 +4,7 @@
 )]
 
 use chrono::{DateTime, Datelike as _, Local};
-use log::debug;
+use log::info;
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -34,7 +34,7 @@ pub struct Start {
 }
 
 impl Start {
-    // This is not only the official start of anacron, but will also decide what date will be set in the spool file
+    // This is the official start of anacron and is the date that will be set in the spool file
     // after running (NOT the date of when the job finished). The same behavior as the original Anacron.
     pub fn record() -> Start {
         let start_dt: DateTime<Local> = Local::now();
@@ -44,7 +44,7 @@ impl Start {
 
         let day = day_num(year, month.cast_signed(), day_of_month.cast_signed());
 
-        debug!("Anacron started on {year:04}-{month:02}-{day_of_month:02}");
+        info!("Anacron started on {year:04}-{month:02}-{day_of_month:02}");
         Start {
             seconds,
             day,
@@ -65,12 +65,12 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
         return -1;
     }
 
-    let isleap = leap(year);
+    let is_leap = leap(year);
     if month != 2 {
         if day > DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize] {
             return -1;
         }
-    } else if (isleap && day > 29) || (!isleap && day > 28) {
+    } else if (is_leap && day > 29) || (!is_leap && day > 28) {
         return -1;
     }
 
@@ -80,7 +80,7 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
         dn += DAYS_IN_MONTH[i.cast_unsigned() as usize];
     }
 
-    if month > 2 && isleap {
+    if month > 2 && is_leap {
         dn += 1;
     }
 
