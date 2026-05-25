@@ -70,7 +70,7 @@ impl CliArgs<'_> {
                     cli_args.serialize = true;
                 }
                 Opt::Short('d') => cli_args.no_daemon = true,
-                Opt::Short('q') => cli_args.quiet = true, // TODO: quiet doesn't do anything
+                Opt::Short('q') => cli_args.quiet = true,
                 Opt::Short('u') => cli_args.update_only = true,
                 Opt::Short('t') => match opts.value() {
                     Ok(value) => cli_args.anacrontab = value,
