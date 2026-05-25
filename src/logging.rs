@@ -39,7 +39,7 @@ impl<T: Display> LogFormat<T> for SyslogFormatter {
 }
 
 struct AnacronLogger {
-    logger: Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>,
+    logger: Option<Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>>,
 }
 
 #[allow(
@@ -56,15 +56,17 @@ impl Log for AnacronLogger {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            let message = format!("{}", record.args()); // TODO: why? Maybe just logger.err(record.args()) and with default 3164 formatter?
-            let mut syslogger = self.logger.lock().expect("Can't acquire mutex for logger!");
-            match record.level() {
-                Level::Error => syslogger.err(message),
-                Level::Warn => syslogger.warning(message),
-                Level::Info => syslogger.info(message),
-                Level::Debug | Level::Trace => syslogger.debug(message),
+            if let Some(logger) = &self.logger {
+                let message = format!("{}", record.args()); // TODO: why? Maybe just logger.err(record.args()) and with default 3164 formatter?
+                let mut syslogger = logger.lock().expect("Can't acquire mutex for logger!");
+                match record.level() {
+                    Level::Error => syslogger.err(message),
+                    Level::Warn => syslogger.warning(message),
+                    Level::Info => syslogger.info(message),
+                    Level::Debug | Level::Trace => syslogger.debug(message),
+                }
+                .expect("Can't format logs");
             }
-            .expect("Can't format logs");
 
             // Foreground logging
             if !IN_BACKGROUND.load(Ordering::Relaxed) {
@@ -79,19 +81,20 @@ impl Log for AnacronLogger {
 }
 
 pub fn init_logger() {
-    let anacron_logger = match get_syslogger() {
-        // TODO: a missing/failing syslogger blocks all logging. Improve on that.
+    let syslogger = match get_syslogger() {
         Err(error) => {
-            warn_no_logging(Box::new(error));
-            return;
+            warn_no_logging(Box::new(error), true);
+            None
         }
-        Ok(syslogger) => AnacronLogger {
-            logger: Arc::new(Mutex::new(syslogger)),
-        },
+        Ok(syslogger) => Some(syslogger),
+    };
+
+    let anacron_logger = AnacronLogger {
+        logger: syslogger.map(Mutex::new).map(Arc::new),
     };
 
     if let Err(error) = log::set_boxed_logger(Box::new(anacron_logger)).map(|()| log::set_max_level(LEVELFILTER)) {
-        warn_no_logging(Box::new(error));
+        warn_no_logging(Box::new(error), false);
     }
 }
 
@@ -104,8 +107,9 @@ pub fn set_quiet_log() {
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive.")]
-fn warn_no_logging(error: Box<dyn error::Error>) {
-    println!("Warning: no working logging functionality in place! Cause: {error}");
+fn warn_no_logging(error: Box<dyn error::Error>, is_syslog: bool) {
+    let log_type = if is_syslog { "syslog" } else { "general logging" };
+    println!("Warning: no working {log_type} in place! Cause: {error}");
 }
 
 fn get_syslogger() -> io::Result<Logger<LoggerBackend, SyslogFormatter>> {
