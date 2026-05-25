@@ -22,8 +22,6 @@ cfg_select! {
     }
 }
 
-// TODO: check all complain/explain in original anacron consistent with info/warn here.
-
 // Whether to suppress INFO messages.
 pub static QUIET_LOG: AtomicBool = AtomicBool::new(false);
 pub static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
