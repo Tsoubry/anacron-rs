@@ -2,15 +2,6 @@
 
 Notes about the process.
 
-## Compiling the Original Anacron
-
-Not so straightforward for non-clang developers.
-Instructions are there.
-
-1. I had to install automake first. Then run `automake.sh`
-2. I had to run a script `./configure.sh` with various configuration.
-3. Then run make and make install.
-
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
@@ -70,7 +61,7 @@ When running in no_daemon mode the functionality is the same as having set NO_MA
 Setting this variable is no longer necessary.
 - Binary sizes are different
   - original: 34kb, but it uses libc a lot with is dynamically linked.
-  - anacron-rs release: ~440kb, it only uses limited functionality from libc.
+  - anacron-rs release: ~430kb, it only uses limited functionality from libc.
   Most of the binary is the Rust std lib, which has many extra safety guarantees.
   - minified anacron-rs: ~190kb, this requires nightly rust and some special features.
 - Idle memory usage: almost exactly the same between variants (around 300kb).
