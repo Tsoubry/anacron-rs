@@ -1,8 +1,11 @@
 use std::{
     env,
     ffi::CString,
-    os::raw::{c_char, c_int},
-    process, ptr,
+    os::{
+        fd::{AsFd as _, OwnedFd},
+        raw::c_int,
+    },
+    process,
     rc::Rc,
     sync::{
         OnceLock,
@@ -17,19 +20,16 @@ use nix::{
         signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
         wait::{WaitPidFlag, WaitStatus, waitpid},
     },
-    unistd::{self, ForkResult, Pid, alarm, chdir, fork},
+    unistd::{ForkResult, Pid, alarm, chdir, execv, fork},
 };
 
 use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::{
-        day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_date, get_current_days,
-        get_current_seconds,
-    },
-    logging::disable_log,
+    gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
+    logging::set_log_in_background,
     ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
-    tabfile::{Job, Period, get_environment_variables},
+    tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
 };
 
 const SIGNAL_EXIT_CODE_START: i32 = 128;
@@ -47,19 +47,21 @@ type Exit = bool;
 pub fn consider_job(
     job: &Job,
     cli_args: &CliArgs,
+    start: &Start,
     preferred_hour: Option<u32>,
     start_hours: Option<u32>,
     start_hours_end: Option<u32>,
-) -> ProcessResult<bool> {
+) -> ProcessResult<Option<OwnedFd>> {
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
     // Is it too early?
-    if let Ok(buf) = read_timestamp_file(&fd)
+    if let Ok(buf) = read_timestamp_file(fd.as_fd())
         && !cli_args.force
     {
-        let day_number = day_num(parse_bytes_ymd(buf));
+        let (year, month, day) = parse_bytes_ymd(buf);
+        let day_number = day_num(year, month, day);
 
-        let day_delta = get_current_days().saturating_sub(day_number);
+        let day_delta = start.day.saturating_sub(day_number);
 
         let period_days = match job.period {
             Period::Days(days) => days,
@@ -70,7 +72,7 @@ pub fn consider_job(
         // otherwise we check if the job's time has come
         if day_delta >= 0 && day_delta < (period_days.cast_signed()) {
             // yes, skip job
-            return Ok(false);
+            return Ok(None);
         }
 
         // If it's a named period.
@@ -101,11 +103,11 @@ pub fn consider_job(
             debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
-                return Ok(false);
+                return Ok(None);
             }
         }
 
-        let jobtime = get_current_seconds().saturating_add(i64::from(job.delay).saturating_mul(60));
+        let jobtime = start.seconds.saturating_add(i64::from(job.delay).saturating_mul(60));
 
         let ts = parse_timestamp(jobtime)?;
 
@@ -118,27 +120,27 @@ pub fn consider_job(
                 &job.identifier, pref_hour
             );
 
-            return Ok(false);
+            return Ok(None);
         }
 
-        if let (Some(start), Some(end)) = (start_hours, start_hours_end)
+        if let (Some(start_hours_defined), Some(end_hours_defined)) = (start_hours, start_hours_end)
             && !cli_args.now
-            && (ts.hour() < start || ts.hour() >= end)
+            && (ts.hour() < start_hours_defined || ts.hour() >= end_hours_defined)
         {
             debug!(
-                "The job `{}' falls out of the {:02}:00-{:02}:00 hours range, skipping.",
-                &job.identifier, start, end
+                "The job `{}` falls out of the {:02}:00-{:02}:00 hours range, skipping.",
+                &job.identifier, start_hours_defined, end_hours_defined
             );
-            return Ok(false);
+            return Ok(None);
         }
     }
 
     // no! try to grab the lock
-    if lock_file(fd)? {
-        Ok(true)
+    if lock_file(fd.as_fd())? {
+        Ok(Some(fd))
     } else {
-        info!("Job `{}' locked by another anacron - skipping", job.identifier);
-        Ok(false)
+        info!("Job `{}` locked by another anacron - skipping.", job.identifier);
+        Ok(None)
     }
 }
 
@@ -150,20 +152,20 @@ pub fn get_primary_pid() -> u32 {
     PRIMARY_PID.load(Ordering::Relaxed)
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "False positive")]
-pub fn fake_job(spooldir: &str, ident: Rc<str>, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
-    // no locking needed
-    let fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+#[allow(clippy::needless_pass_by_value, reason = "False positive.")]
+pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
-    info!("Updated timestamp for job '{ident}' to {year:04}{month:02}{day_of_month:02}");
+    info!("Updated timestamp for job `{ident}` to {year:04}{month:02}{day_of_month:02}.");
     Ok(())
 }
 
-pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessResult<()> {
+pub fn fake_jobs(jobs: Box<[Job]>, start: &Start) -> ProcessResult<()> {
     for job in jobs {
-        let now = parse_timestamp(start_seconds)?;
-        let (year, month, day) = get_current_date(&now);
-        fake_job(spooldir, job.identifier, year, month, day)?;
+        let fd = job
+            .file_descriptor
+            .take()
+            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
+        fake_job(job.identifier, fd, start.year, start.month, start.day_of_month)?;
     }
 
     Ok(())
@@ -172,42 +174,42 @@ pub fn fake_jobs(jobs: Vec<Job>, spooldir: &str, start_seconds: i64) -> ProcessR
 pub fn explain_intentions(jobs: &[Job], now: bool, serialize: bool) {
     for job in jobs {
         if now {
-            info!("Will run job {}", job.identifier);
+            info!("Will run job `{}`.", job.identifier);
         } else {
-            info!("Will run job `{}' in {} min.", job.identifier, job.delay);
+            info!("Will run job `{}` in {} min.", job.identifier, job.delay);
         }
     }
 
     if serialize && !jobs.is_empty() {
-        info!("Jobs will be executed sequentially");
+        info!("Jobs will be executed sequentially.");
     }
 }
 
 pub fn set_signal_handling() -> ProcessResult<()> {
-    let mut ss = SigSet::empty();
+    let mut sigset = SigSet::empty();
 
-    ss.clear();
-    ss.add(Signal::SIGALRM);
-    ss.add(Signal::SIGCHLD);
-    ss.add(Signal::SIGUSR1);
-    sigprocmask(SigmaskHow::SIG_BLOCK, Some(&ss), None).map_err(|_| CriticalError::SigProcMask)?;
+    sigset.clear();
+    sigset.add(Signal::SIGALRM);
+    sigset.add(Signal::SIGCHLD);
+    sigset.add(Signal::SIGUSR1);
+    sigprocmask(SigmaskHow::SIG_BLOCK, Some(&sigset), None).map_err(|_| CriticalError::SigProcMask)?;
 
     setup_sig_handler(
         Signal::SIGALRM,
         SigHandler::Handler(handle_sigalrm),
-        ss,
+        sigset,
         SaFlags::empty(),
     )?;
     setup_sig_handler(
         Signal::SIGCHLD,
         SigHandler::Handler(handle_sigchld),
-        ss,
+        sigset,
         SaFlags::SA_NOCLDSTOP,
     )?;
     setup_sig_handler(
         Signal::SIGUSR1,
         SigHandler::Handler(handle_sigusr1),
-        ss,
+        sigset,
         SaFlags::empty(),
     )?;
 
@@ -216,7 +218,7 @@ pub fn set_signal_handling() -> ProcessResult<()> {
 
 #[allow(
     clippy::arithmetic_side_effects,
-    reason = "calculating date from ascii characters is unittested"
+    reason = "Calculating date from ascii characters is unittested."
 )]
 fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
     let digit = |byte: u8| i32::from(byte - b'0');
@@ -227,13 +229,13 @@ fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
 }
 
 fn wait_signal() -> ProcessResult<()> {
-    let mut ss = SigSet::empty();
+    let mut sigset = SigSet::empty();
 
-    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut ss)).map_err(|_| CriticalError::SigProcMask)?;
-    ss.remove(Signal::SIGALRM);
-    ss.remove(Signal::SIGCHLD);
-    ss.remove(Signal::SIGUSR1);
-    ss.suspend().map_err(|_| CriticalError::SigSet)?;
+    sigprocmask(SigmaskHow::SIG_BLOCK, None, Some(&mut sigset)).map_err(|_| CriticalError::SigProcMask)?;
+    sigset.remove(Signal::SIGALRM);
+    sigset.remove(Signal::SIGCHLD);
+    sigset.remove(Signal::SIGUSR1);
+    sigset.suspend().map_err(|_| CriticalError::SigSet)?;
 
     Ok(())
 }
@@ -259,22 +261,13 @@ fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags:
     Ok(())
 }
 
-pub fn wait_jobs(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
-        {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
             return Ok(true);
         }
     }
@@ -282,18 +275,11 @@ pub fn wait_jobs(
     Ok(false)
 }
 
-pub fn wait_children(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
+pub fn wait_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
         if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
@@ -303,30 +289,15 @@ pub fn wait_children(
     Ok(())
 }
 
-fn orderly_termination(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+fn orderly_termination(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     debug!("Received SIGUSR1");
     GOT_SIGUSR1.store(false, Ordering::Relaxed);
-    wait_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+    wait_children(job_array, running_jobs, start)?;
     debug!("Exited");
     Ok(true)
 }
 
-pub fn xsleep(
-    secs: u32,
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<Exit> {
+pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     if secs == 0 {
         return Ok(false);
     }
@@ -334,11 +305,9 @@ pub fn xsleep(
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_children(job_array, running_jobs, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed)
-            && orderly_termination(job_array, running_jobs, spooldir, year, month, day_of_month)?
-        {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
             return Ok(true);
         }
     }
@@ -347,23 +316,25 @@ pub fn xsleep(
     Ok(false)
 }
 
-pub fn time_till(start_sec: i64, delay: u32, now: bool, job_ident: &str) -> u32 {
+pub fn time_till(start: &Start, delay: u32, now: bool, job_ident: &str) -> u32 {
     if now {
         return 0;
     }
 
-    let job_time = start_sec.saturating_add(i64::from(delay).saturating_mul(60));
+    let time_now = get_current_seconds();
 
-    if job_time <= start_sec {
+    let job_time = start.seconds.saturating_add(i64::from(delay).saturating_mul(60));
+
+    if job_time < time_now {
         return 0;
     }
 
-    if job_time.saturating_sub(start_sec) > 3600 * 24 {
-        info!("System time manipulation detected, job `{job_ident}' will run immediately");
+    if job_time.saturating_sub(time_now) > 3600 * 24 {
+        info!("System time manipulation detected, job `{job_ident}` will run immediately");
         return 0;
     }
 
-    job_time.saturating_sub(start_sec).try_into().unwrap_or(u32::MAX)
+    job_time.saturating_sub(time_now).try_into().unwrap_or(u32::MAX)
 }
 
 fn xwait(pid: Pid) -> ProcessResult<Option<i32>> {
@@ -382,17 +353,18 @@ fn signal_to_exitcode(signal: Signal) -> i32 {
         .unwrap_or(SIGNAL_EXIT_CODE_START)
 }
 
-fn tend_job(
-    job: &Job,
-    status: i32,
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
-    let fd = open_timestamp_file(spooldir, Rc::clone(&job.identifier))?;
-    update_timestamp_file(fd, Rc::clone(&job.identifier), year, month, day_of_month)?;
+fn tend_job(job: &Job, status: i32, running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
+    let fd = job
+        .file_descriptor
+        .take()
+        .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
+    update_timestamp_file(
+        fd,
+        Rc::clone(&job.identifier),
+        start.year,
+        start.month,
+        start.day_of_month,
+    )?;
 
     match status {
         0 => info!("Job `{}` terminated", &job.identifier),
@@ -408,20 +380,13 @@ fn tend_job(
     Ok(())
 }
 
-fn tend_children(
-    job_array: &[Job],
-    running_jobs: &mut usize,
-    spooldir: &str,
-    year: i32,
-    month: u32,
-    day_of_month: u32,
-) -> ProcessResult<()> {
+fn tend_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array {
         if let Some(pid) = job.pid.get()
             && let Some(status) = xwait(pid)?
         {
-            tend_job(job, status, running_jobs, spooldir, year, month, day_of_month)?;
+            tend_job(job, status, running_jobs, start)?;
         }
     }
 
@@ -434,7 +399,7 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
         let (key, unstripped_value) = env_string.split_at(index);
         #[allow(
             clippy::string_slice,
-            reason = "wrong utf-8 char slicing on index doesn't happen on '=' char"
+            reason = "Wrong utf-8 char slicing on index doesn't happen on '=' char."
         )]
         let value = &unstripped_value[1..];
 
@@ -452,20 +417,18 @@ fn x_put_env(env_string: &str) -> ProcessResult<()> {
     Err(CriticalError::SetEnv)
 }
 
-fn setup_env(job: &Job) -> ProcessResult<()> {
-    for env in get_environment_variables(job.env_variables_stop_at)? {
+fn setup_env(job: &Job, env_vars: &EnvVars) -> ProcessResult<()> {
+    for env in get_environment_variables_slice(env_vars, job.env_variables_stop_at)? {
         x_put_env(env.as_str())?;
     }
 
     Ok(())
 }
 
-pub fn launch_job(job: &Job, running_jobs: &mut usize) -> ProcessResult<()> {
-    let _hostname = unistd::gethostname().unwrap_or("unknown machine".into());
-
+pub fn launch_job(job: &Job, env_vars: &EnvVars, running_jobs: &mut usize) -> ProcessResult<()> {
     // Setup the environment for the job according to /etc/anacrontab.
     // This could be done with execve in run_job but then the place where it can fail is not here.
-    setup_env(job)?;
+    setup_env(job, env_vars)?;
 
     // SAFETY: forking in order to start the job in another process.
     // This is fine since no weird other things are happening and this is single-threaded.
@@ -510,7 +473,7 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
     sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)?;
 
-    disable_log();
+    set_log_in_background();
 
     run_command(command)?;
 
@@ -519,33 +482,20 @@ fn run_job(command: &str) -> ProcessResult<()> {
 
 #[allow(
     clippy::unwrap_used,
-    reason = "shell and arg1 are hardcoded cstring values that can't fail"
+    reason = "Shell and arg1 are hardcoded cstring values that can't fail."
 )]
 fn run_command(command: &str) -> ProcessResult<()> {
-    const NULL: *mut c_char = ptr::null_mut();
     let shell = CString::new("/bin/sh").unwrap();
     let arg1 = CString::new("-c").unwrap();
 
     if let Ok(c_str_command) = CString::new(command) {
-        // There is no execl in the nix crate.
+        // There is no execl in the nix crate, but execv is functionally the same.
+        // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>.
+        let result = execv(&shell, &[&shell, &arg1, &c_str_command]);
 
-        // SAFETY: use the EXACT same functionality as the original anacron to run a command.
-        // This results in weird behavior, see how exec works in <https://pubs.opengroup.org/onlinepubs/9699919799/functions/exec.html>
-        // but nothing critically bad can happen since every job is isolated in its own process.
-        unsafe {
-            let _return_code = libc::execl(
-                shell.as_ptr(),
-                shell.as_ptr(),
-                arg1.as_ptr(),
-                c_str_command.as_ptr(),
-                NULL,
-            );
-        }
-
-        // The code never actually reaches beyond this point in case execl is successfully called,
+        // The code never actually reaches beyond this point in case execv is successfully called,
         // regardless of whether the jobcommand fails or succeeds.
-        // I believe the implementation of execv in nix is wrong and never returns Err(Errno::last()).
-        return Err(CriticalError::ExeclRun);
+        return result.map(|_| ()).map_err(|_| CriticalError::ExeclRun);
     }
 
     Err(CriticalError::Command(Rc::from(command)))
@@ -565,18 +515,27 @@ mod tests {
 
     #[test]
     fn test_parse_bytes_ymd() {
-        let buf: [u8; 8] = "20260513".as_bytes().try_into().expect("parse into bytes failed");
-
-        assert_eq!(parse_bytes_ymd(buf), (2026, 5, 13))
+        for (str_in, result) in [
+            ("20260513", (2026, 5, 13)),
+            ("20041201", (2004, 12, 1)),
+            ("99991004", (9999, 10, 4)),
+        ] {
+            let buf_result: Result<[u8; 8], _> = str_in.as_bytes().try_into();
+            assert!(buf_result.is_ok());
+            if let Ok(buf) = buf_result {
+                assert_eq!(parse_bytes_ymd(buf), result);
+            }
+        }
     }
 
     #[test]
     fn test_run_command() {
         // SAFETY: a fork is required for this test, otherwise it breaks the whole testing suite
         unsafe {
+            #[allow(clippy::unwrap_used, reason = "Allow unwrap in tests.")]
             match fork().unwrap() {
                 ForkResult::Child => {
-                    // the command itself actually doesn't matter, will succeed with /bin/false too.
+                    // The command itself actually doesn't matter, will succeed with /bin/false too.
                     assert!(run_command("/bin/true").is_ok());
                 }
                 ForkResult::Parent { .. } => (),

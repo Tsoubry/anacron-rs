@@ -1,0 +1,16 @@
+# /etc/anacrontab: configuration file for anacron
+
+# See anacron(8) and anacrontab(5) for details.
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+HOME=/root
+LOGNAME=root
+RANDOM_DELAY=0
+# Anacron jobs will start between 6am and 8am.
+NO_MAIL_OUTPUT=true
+START_HOURS_RANGE=6-14
+
+# These replace cron's entries
+TEST_VAR=a
+1	1	pyrun1  /usr/bin/python /home/pawn/anacron-rs/tests/wait.py

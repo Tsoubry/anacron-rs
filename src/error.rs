@@ -4,6 +4,7 @@ use std::{
     rc::Rc,
 };
 
+use log::error;
 use nix::errno::Errno;
 
 use crate::scheduling::get_primary_pid;
@@ -15,14 +16,14 @@ pub enum CriticalError {
     Arg(Rc<str>),
     ArgParse,
     Command(Rc<str>),
-    EnvVarGetSet,
+    EnvVarGet,
     ExeclRun,
     FailedTests,
     Fcntl,
     Fork,
+    GetFileDescriptor(Rc<str>),
     NavigateRoot,
     SetEnv,
-    SetSid,
     SigAction,
     SigProcMask,
     SigSet,
@@ -43,22 +44,25 @@ impl fmt::Display for CriticalError {
             Self::Arg(opt) => {
                 write!(
                     f,
-                    "anacron: invalid option: {opt}\ntype: `anacron -h' for more information"
+                    "anacron: invalid option: {opt}\ntype: `anacron -h` for more information"
                 )
             }
             Self::ArgParse => write!(f, "argument parsing error"),
             Self::Command(cmd) => write!(f, "invalid command: {cmd}"),
-            Self::EnvVarGetSet => write!(
+            Self::EnvVarGet => write!(
                 f,
-                "An error occurred when trying to get or set environment variables. This should never happen!"
+                "An error occurred when trying to get environment variable. This should never happen!"
             ),
             Self::ExeclRun => write!(f, "execl() error"),
             Self::FailedTests => write!(f, "Testing failed!"),
             Self::Fcntl => write!(f, "fcntl() error"),
             Self::Fork => write!(f, "can't fork process!"),
+            Self::GetFileDescriptor(ident) => write!(
+                f,
+                "Can't get file descriptor for job: `{ident}`. This should never happen!"
+            ),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
-            Self::SetSid => write!(f, "setsid() error"),
             Self::SigAction => write!(f, "sigaction error"),
             Self::SigProcMask => write!(f, "sigprocmask error"),
             Self::SigSet => write!(f, "sigset error"),
@@ -72,9 +76,9 @@ impl fmt::Display for CriticalError {
             Self::TsFileCloseOnExec(path, errno) => {
                 write!(f, "Failed to set close-on-exec flag for {path}: {errno}")
             }
-            Self::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job {ident}"),
+            Self::TsFileOpen(ident) => write!(f, "Can't open timestamp file for job `{ident}`"),
             Self::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path}: {err}"),
-            Self::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job {ident}"),
+            Self::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job `{ident}`"),
             Self::WaitPid(errno) => write!(f, "waitpid() error: {errno}"),
         }?;
 
@@ -101,7 +105,7 @@ impl Termination for AppResult {
         match self.0 {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("{err}");
+                error!("{err}");
                 ExitCode::FAILURE
             }
         }

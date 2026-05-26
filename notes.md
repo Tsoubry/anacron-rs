@@ -2,15 +2,6 @@
 
 Notes about the process.
 
-## Compiling the Original Anacron
-
-Not so straightforward for non-clang developers.
-Instructions are there.
-
-1. I had to install automake first. Then run `automake.sh`
-2. I had to run a script `./configure.sh` with various configuration.
-3. Then run make and make install.
-
 ## Decisions
 
 - Go for full backwards compatiblity with the exact same behavior or do you recreate it?
@@ -50,8 +41,9 @@ Explain more
 
 - Fork process for each job
 - Daemon
+- Exec
 
-### Interesting and Very Weird Behavior in Execl
+### Interesting and Very Weird Behavior in Exec
 
 - See execv in Nix, it returns a Result<Infallible>. This is essentially a Result that will only error out.
 However due to how exec functions work they never return in case of successful execution.
@@ -64,30 +56,46 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 
 ## Differences with the Original Anacron
 
-- No Sendmail functionality. I thought it was stupid and an old construct.
-It was also mingled together with the actual job running code.
-- Binary sizes + reasons.
+- No sendmail functionality, I think it's an old, dated construct that no one uses anymore.
+When running in no_daemon mode the functionality is the same as having set NO_MAIL_OUTPUT=true.
+Setting this variable is no longer necessary.
+- Binary sizes are different
+  - original: 34kb, but it uses libc a lot with is dynamically linked.
+  - anacron-rs release: ~430kb, it only uses limited functionality from libc.
+  Most of the binary is the Rust std lib, which has many extra safety guarantees.
+  - minified anacron-rs: ~190kb, this requires nightly rust and some special features.
+- Idle memory usage: almost exactly the same between variants (around 300kb).
 - Code size:
   - Anacron: ~ 2100 lines
-  - Anacron-rs: ~ 1700 lines
+  - Anacron-rs: ~ 1600 lines
+- Logger setup vs the original Anacron is slightly different:
+  - explain() is an info! in Rust
+  - complain() is not an error message but a warn! in Rust
+  - die() is equal to a CriticalError and will log an error! in Rust
 
 ## Fuzzing
 
 Tools to try:
 
-- <https://github.com/google/oss-fuzz>
-- <https://github.com/google/clusterfuzz>
-- <https://github.com/AFLplusplus/AFLplusplus>
 - <https://github.com/uutils/coreutils/tree/37ac49ee35f52f8fad557911dba9f0e7f0b4ce1b/fuzz/uufuzz>
 
 ## Other Remarks
 
-### Bugs
+- Lots of refactors were needed, sometimes it's better to start with something simple that works, refactor later.
+- Some guidelines when encountering ownership and borrowing issues:
+  - Use references if possible, but if you have larger structs with multiple fields and need lifetime annotations, reconsider.
+  - Especially for Error types, Rcs are much more interesting as you don't need to own anything and at
+  that point you don't care about performance anymore.
+  - Start with static Oncelock for global mutate once, read only everywhere data.
+  It's a double-edged sword, if you have solid control flow + order of operations they are great.
+  Can bite if not and you will have panics in your code. But you an always refactor later.
+  - Once you have your structure where you use e.g. &Job,
+  it's very difficult to refactor when you need to add new fields with mutability.
+  Interior mutability (Cell) to the rescue, which worked perfectly for me and didn't risk any mistakes due to control flow.
 
-To solve or not to solve?
+### Bugs in the Original Anacron I Found
 
-- <https://github.com/cronie-crond/cronie/issues/122>
-- There seemed to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
+- There seems to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
 This is also reported by some other community member, but isn't fixed yet.
 - The rng initialization method uses a seed that overflows the max size srandom expects because it uses current microseconds.
-So the random delay isn't truly random.
+So the random delay isn't truly random and in fact is never working if the env variable RANDOM_DELAY is set.

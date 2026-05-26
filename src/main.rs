@@ -7,19 +7,19 @@ mod scheduling;
 mod tabfile;
 
 use log::info;
-use nix::unistd::{daemon, setsid};
+use nix::unistd::daemon;
 
 use crate::{
     cli::CliArgs,
     error::{AppResult, CriticalError, ProcessResult},
-    gregor::{get_current_seconds, record_start_date},
-    logging::{init_simplelog, init_syslog},
+    gregor::Start,
+    logging::{init_logger, set_log_in_background, set_quiet_log},
     ops::{ensure_spool_dir, ensure_utf8_locale, seed_rng},
     scheduling::{
         explain_intentions, fake_jobs, launch_job, reset_sigproc, set_primary_pid, set_signal_handling, time_till,
         wait_children, wait_jobs, xsleep,
     },
-    tabfile::{parse_anacrontab, set_environment_variables},
+    tabfile::parse_anacrontab,
 };
 
 fn main() -> AppResult {
@@ -35,26 +35,27 @@ fn run() -> ProcessResult<()> {
         return Ok(());
     }
 
+    if arguments.quiet {
+        set_quiet_log();
+    }
+
     reset_sigproc()?;
 
     if !arguments.no_daemon && !arguments.testing_only {
-        println!("Moving process to the background.");
-        daemon(true, true).map_err(|_| CriticalError::Fork)?;
-        init_syslog();
-        set_primary_pid();
-        let _ = setsid().map_err(|_| CriticalError::SetSid)?;
-    } else {
-        init_simplelog();
-        set_primary_pid();
+        daemon(true, false).map_err(|_| CriticalError::Fork)?;
+        set_log_in_background();
     }
 
-    let (year, month, day) = record_start_date();
+    init_logger();
+    set_primary_pid();
+
+    let start = Start::record();
 
     ensure_utf8_locale();
 
-    let (unsorted_tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_ref())?;
-    set_environment_variables(env_vars)?;
-    let jobs = unsorted_tab.arrange_jobs(&arguments)?;
+    let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_deref())?;
+    ensure_spool_dir(arguments.spooldir)?;
+    let jobs = tab.arrange_jobs(&arguments, &start)?;
 
     if arguments.testing_only {
         if complained {
@@ -64,12 +65,8 @@ fn run() -> ProcessResult<()> {
         return Ok(());
     }
 
-    ensure_spool_dir(arguments.spooldir)?;
-
-    let current_seconds = get_current_seconds();
-
     if arguments.update_only {
-        fake_jobs(jobs, arguments.spooldir, *current_seconds)?;
+        fake_jobs(jobs, &start)?;
         return Ok(());
     }
 
@@ -82,27 +79,19 @@ fn run() -> ProcessResult<()> {
     let mut running_jobs: usize = 0;
 
     for job in &jobs {
-        let till_secs = time_till(*current_seconds, job.delay, arguments.now, &job.identifier);
-        if xsleep(
-            till_secs,
-            &jobs,
-            &mut running_jobs,
-            arguments.spooldir,
-            year,
-            month,
-            day,
-        )? {
+        let till_secs = time_till(&start, job.delay, arguments.now, &job.identifier);
+        if xsleep(till_secs, &jobs, &mut running_jobs, &start)? {
             return Ok(());
         }
 
-        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)? {
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, &start)? {
             return Ok(());
         }
 
-        launch_job(job, &mut running_jobs)?;
+        launch_job(job, &env_vars, &mut running_jobs)?;
     }
 
-    wait_children(&jobs, &mut running_jobs, arguments.spooldir, year, month, day)?;
+    wait_children(&jobs, &mut running_jobs, &start)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 

@@ -3,13 +3,8 @@
     reason = "ops are always bounded depending on the context"
 )]
 
-use std::sync::OnceLock;
-
 use chrono::{DateTime, Datelike as _, Local};
-use log::debug;
-
-static START_SECONDS: OnceLock<i64> = OnceLock::new();
-static DAY_NOW: OnceLock<i32> = OnceLock::new();
+use log::info;
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -26,24 +21,56 @@ const DAYS_IN_MONTH: [i32; 12] = [
     31, // Dec
 ];
 
+#[allow(
+    clippy::arbitrary_source_item_ordering,
+    reason = "Manual ordering (non-alphabetically), makes more sense."
+)]
+pub struct Start {
+    pub seconds: i64,
+    pub day: i32, // gregorian day
+    pub year: i32,
+    pub month: u32,
+    pub day_of_month: u32,
+}
+
+impl Start {
+    // This is the official start of anacron and is the date that will be set in the spool file
+    // after running (NOT the date of when the job finished). The same behavior as the original Anacron.
+    pub fn record() -> Start {
+        let start_dt: DateTime<Local> = Local::now();
+        let seconds = start_dt.timestamp();
+
+        let (year, month, day_of_month) = (start_dt.year(), start_dt.month(), start_dt.day());
+
+        let day = day_num(year, month.cast_signed(), day_of_month.cast_signed());
+
+        info!("Anacron started on {year:04}-{month:02}-{day_of_month:02}");
+        Start {
+            seconds,
+            day,
+            year,
+            month,
+            day_of_month,
+        }
+    }
+}
+
 fn leap(year: i32) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
-pub fn day_num(ymd: (i32, i32, i32)) -> i32 {
-    let (year, month, day) = ymd;
-
+pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
     if !(1..=(i32::MAX / 366)).contains(&year) || !(1..=12).contains(&month) || day < 1 {
         return -1;
     }
 
-    let isleap = leap(year);
+    let is_leap = leap(year);
     if month != 2 {
         if day > DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize] {
             return -1;
         }
-    } else if (isleap && day > 29) || (!isleap && day > 28) {
+    } else if (is_leap && day > 29) || (!is_leap && day > 28) {
         return -1;
     }
 
@@ -53,7 +80,7 @@ pub fn day_num(ymd: (i32, i32, i32)) -> i32 {
         dn += DAYS_IN_MONTH[i.cast_unsigned() as usize];
     }
 
-    if month > 2 && isleap {
+    if month > 2 && is_leap {
         dn += 1;
     }
 
@@ -99,60 +126,17 @@ pub fn days_this_year() -> i32 {
     if leap(year) { 366 } else { 365 }
 }
 
-pub fn get_current_date(now: &DateTime<Local>) -> (i32, u32, u32) {
-    (now.year(), now.month(), now.day())
-}
-
-#[allow(
-    clippy::expect_used,
-    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
-)]
-// This is not only the official start of anacron, but will also decide what date will be set in the spool file after
-// running (NOT the date of when the job finished). The same behavior as the original Anacron.
-pub fn record_start_date() -> (i32, u32, u32) {
+pub fn get_current_seconds() -> i64 {
     let now: DateTime<Local> = Local::now();
-
-    let now_seconds = now.timestamp();
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "safe to downcast, rounding down is supposed to happen"
-    )]
-    let now_days = day_num((now.year(), now.month().cast_signed(), now.day().cast_signed()));
-
-    START_SECONDS
-        .set(now_seconds)
-        .expect("Can't set seconds, this should never happen!");
-
-    DAY_NOW
-        .set(now_days)
-        .expect("Can't set days, this should never happen!");
-
-    let (year, month, day) = get_current_date(&now);
-    debug!("Anacron started on {year:04}-{month:02}-{day:02}");
-    (year, month, day)
-}
-
-#[allow(
-    clippy::expect_used,
-    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
-)]
-pub fn get_current_seconds<'secs>() -> &'secs i64 {
-    START_SECONDS
-        .get()
-        .expect("Can't get seconds, this should never happen!")
-}
-
-#[allow(
-    clippy::expect_used,
-    reason = "Failure to access static oncelocks should never happen, otherwise there's a logic error in the app."
-)]
-pub fn get_current_days<'days>() -> &'days i32 {
-    DAY_NOW.get().expect("Can't get days, this should never happen!")
+    now.timestamp()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        panic,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     use super::*;
 
@@ -166,31 +150,28 @@ mod tests {
 
     #[test]
     fn test_day_num() {
-        assert_eq!(day_num((2024, 1, 1)), 738886);
-        assert_eq!(day_num((2024, 2, 29)), 738945);
-        assert_eq!(day_num((2023, 2, 28)), 738579);
-        assert_eq!(day_num((2023, 13, 1)), -1);
-        assert_eq!(day_num((2023, 2, 30)), -1);
+        assert_eq!(day_num(2024, 1, 1), 738_886);
+        assert_eq!(day_num(2024, 2, 29), 738_945);
+        assert_eq!(day_num(2023, 2, 28), 738_579);
+        assert_eq!(day_num(2023, 13, 1), -1);
+        assert_eq!(day_num(2023, 2, 30), -1);
     }
 
     #[test]
     fn test_function_panics() {
         for function in [days_last_month, days_this_month, days_last_year, days_this_year] {
-            let result = std::panic::catch_unwind(|| function());
+            let result = panic::catch_unwind(function);
             assert!(result.is_ok());
         }
     }
 
     #[test]
     fn test_record_start_date() {
-        let _ = record_start_date();
+        let start = Start::record();
         let time_now = SystemTime::now();
 
         let time_now_secs = time_now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-        let start_secs = *START_SECONDS
-            .get()
-            .expect("Can't get seconds, this should never happen!");
 
-        assert!(start_secs as u64 == time_now_secs || start_secs as u64 == time_now_secs + 1);
+        assert!(start.seconds.cast_unsigned() == time_now_secs || start.seconds.cast_unsigned() == time_now_secs + 1);
     }
 }

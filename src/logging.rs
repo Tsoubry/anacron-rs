@@ -11,12 +11,7 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
-// The logger is implemented in a slightly different way as the original anacron.
-// There is either a simplelogger (printing to stdout/stderr) or the syslogger.
-// The in_background variable was removed.
-
-// Note: I choose to have a fixed, hardcoded value for my logging,
-// based on whether it was compiled with debug or release.
+// Note: fixed, hardcoded value for logging, based on whether it was compiled with debug or release.
 cfg_select! {
     debug_assertions => {
         const LEVELFILTER: LevelFilter = LevelFilter::Debug;
@@ -26,28 +21,12 @@ cfg_select! {
     }
 }
 
-pub static LOG_ENABLED: AtomicBool = AtomicBool::new(true);
-
-static LOGGER: SimpleLogger = SimpleLogger;
-
-struct SimpleLogger;
-
-impl Log for SimpleLogger {
-    fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= log::max_level() && LOG_ENABLED.load(Ordering::Relaxed)
-    }
-
-    fn flush(&self) {}
-
-    fn log(&self, record: &Record) {
-        if self.enabled(record.metadata()) {
-            println!("{}", record.args());
-        }
-    }
-}
+// Whether to suppress INFO messages.
+pub static QUIET_LOG: AtomicBool = AtomicBool::new(false);
+pub static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 // Something is wrong with the Formatter3164 of Syslog, using it causes duplicates of hostname, process and pid.
-// So I have to adapt it :-\
+// This is a custom implementation.
 struct SyslogFormatter;
 
 impl<T: Display> LogFormat<T> for SyslogFormatter {
@@ -56,17 +35,17 @@ impl<T: Display> LogFormat<T> for SyslogFormatter {
     }
 }
 
-struct Logger3164 {
-    logger: Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>,
+struct AnacronLogger {
+    logger: Option<Arc<Mutex<Logger<LoggerBackend, SyslogFormatter>>>>,
 }
 
 #[allow(
     clippy::expect_used,
-    reason = "Deadlocks are not expected and we to unwrap since it's very difficult to fix things at this point"
+    reason = "Deadlocks are not expected and we unwrap since it's very difficult to fix things at this point."
 )]
-impl Log for Logger3164 {
+impl Log for AnacronLogger {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= log::max_level() && LOG_ENABLED.load(Ordering::Relaxed)
+        metadata.level() <= log::max_level()
     }
 
     // for LoggerBackend::Unix, flushing doesn't do anything, so might as well skip it.
@@ -74,48 +53,59 @@ impl Log for Logger3164 {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            let message = format!("{}", record.args());
-            let mut logger = self.logger.lock().expect("Can't acquire mutex for logger!");
-            match record.level() {
-                Level::Error => logger.err(message),
-                Level::Warn => logger.warning(message),
-                Level::Info => logger.info(message),
-                Level::Debug | Level::Trace => logger.debug(message),
+            if let Some(logger) = &self.logger {
+                let mut syslogger = logger.lock().expect("Can't acquire mutex for logger!");
+                match record.level() {
+                    Level::Error => syslogger.err(record.args()),
+                    Level::Warn => syslogger.warning(record.args()),
+                    Level::Info => syslogger.info(record.args()),
+                    Level::Debug | Level::Trace => syslogger.debug(record.args()),
+                }
+                .expect("Can't format logs");
             }
-            .expect("Can't format logs");
+
+            // Foreground logging
+            if !IN_BACKGROUND.load(Ordering::Relaxed) {
+                match record.level() {
+                    Level::Error => eprintln!("{}", record.args()),
+                    Level::Info | Level::Debug | Level::Trace if QUIET_LOG.load(Ordering::Relaxed) => (),
+                    Level::Warn | Level::Info | Level::Debug | Level::Trace => println!("{}", record.args()),
+                }
+            }
         }
     }
 }
 
-pub fn init_simplelog() {
-    if let Err(error) = log::set_logger(&LOGGER).map(|()| log::set_max_level(LEVELFILTER)) {
-        warn_no_logging(Box::new(error));
-    }
-}
-
-pub fn init_syslog() {
-    let logger = match get_syslogger() {
+pub fn init_logger() {
+    let syslogger = match get_syslogger() {
         Err(error) => {
-            warn_no_logging(Box::new(error));
-            return;
+            warn_no_logging(Box::new(error), true);
+            None
         }
-        Ok(syslogger) => Logger3164 {
-            logger: Arc::new(Mutex::new(syslogger)),
-        },
+        Ok(syslogger) => Some(syslogger),
     };
 
-    if let Err(error) = log::set_boxed_logger(Box::new(logger)).map(|()| log::set_max_level(LEVELFILTER)) {
-        warn_no_logging(Box::new(error));
+    let anacron_logger = AnacronLogger {
+        logger: syslogger.map(Mutex::new).map(Arc::new),
+    };
+
+    if let Err(error) = log::set_boxed_logger(Box::new(anacron_logger)).map(|()| log::set_max_level(LEVELFILTER)) {
+        warn_no_logging(Box::new(error), false);
     }
 }
 
-pub fn disable_log() {
-    LOG_ENABLED.store(false, Ordering::Relaxed);
+pub fn set_log_in_background() {
+    IN_BACKGROUND.store(true, Ordering::Relaxed);
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "False positive")]
-fn warn_no_logging(error: Box<dyn error::Error>) {
-    println!("Warning: no working logging functionality in place! Cause: {error}");
+pub fn set_quiet_log() {
+    QUIET_LOG.store(true, Ordering::Relaxed);
+}
+
+#[allow(clippy::needless_pass_by_value, reason = "False positive.")]
+fn warn_no_logging(error: Box<dyn error::Error>, is_syslog: bool) {
+    let log_type = if is_syslog { "syslog" } else { "general logging" };
+    println!("Warning: no working {log_type} in place! Cause: {error}");
 }
 
 fn get_syslogger() -> io::Result<Logger<LoggerBackend, SyslogFormatter>> {

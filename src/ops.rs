@@ -2,9 +2,12 @@ use std::{
     env,
     fs::{DirBuilder, File, OpenOptions, Permissions, set_permissions},
     io::{self, Read as _, Write as _},
-    os::unix::{
-        fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _},
-        io::OwnedFd,
+    os::{
+        fd::BorrowedFd,
+        unix::{
+            fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _},
+            io::OwnedFd,
+        },
     },
     path::{Path, PathBuf},
     process,
@@ -57,9 +60,9 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 // Attempts to put an exclusive `fcntl()` lock on file `fd`.
 #[allow(
     clippy::cast_possible_truncation,
-    reason = "safe downcast for low numbered flock args"
+    reason = "Safe downcast for low numbered flock args."
 )]
-pub fn lock_file(fd: OwnedFd) -> ProcessResult<bool> {
+pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
     let flock = libc::flock {
         l_type: F_WRLCK as i16,
         l_start: 0,
@@ -93,8 +96,8 @@ pub fn update_timestamp_file(
     Ok(())
 }
 
-pub fn read_timestamp_file(fd: &OwnedFd) -> io::Result<[u8; 8]> {
-    let cloned_fd = fd.try_clone()?;
+pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<[u8; 8]> {
+    let cloned_fd = fd.try_clone_to_owned()?;
 
     let mut file = File::from(cloned_fd);
     let mut buf = [0_u8; 8];
@@ -151,7 +154,7 @@ pub fn seed_rng() {
 // It's not worth the dependency to the rand crate for calculating only a single random.
 #[allow(
     clippy::arithmetic_side_effects,
-    reason = "division by zero is impossible due to (u32 + 1), divisor can't be 0 either"
+    reason = "Division by zero is impossible due to (u32 + 1), divisor can't be 0 either."
 )]
 pub fn get_unbiased_rand(max_in: u32) -> u32 {
     let max = i32::try_from(max_in).unwrap_or_default();
@@ -168,22 +171,22 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     #[test]
+    fn test_build_path() {
+        let path = build_path("/var/spool/anacron", "cron.daily");
+        assert_eq!(path, PathBuf::from("/var/spool/anacron/cron.daily"));
+    }
+
+    #[test]
     fn test_unbiased_rand() {
-        // SAFETY: libc srand for keeping a fixed seed
-        unsafe {
-            srand(42);
-        }
+        // Not many checks we can do, even rand with a seed isn't 100% idempotent depending on the machine that runs it.
 
         let max_in = 30;
 
-        assert_eq!(get_unbiased_rand(max_in), 1);
-        assert_eq!(get_unbiased_rand(max_in), 10);
-
-        (0..100)
-            .into_iter()
-            .for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
+        (0..100).for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
     }
 }

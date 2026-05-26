@@ -15,14 +15,13 @@ argv = "0.1.13"
 chrono = { version = "0.4.44", default-features = false, features = ["clock"] }
 getargs = "0.5.0"
 libc = "0.2.186"
-log = { version = "0.4.29", features = [
+log = { version = "0.4.30", features = [
     "max_level_debug",
     "release_max_level_info",
     "std",
 ] }
 nix = { version = "0.31.3", default-features = false, features = [
     "fs",
-    "hostname",
     "process",
     "user",
     "signal",
