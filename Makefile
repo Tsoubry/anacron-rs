@@ -16,7 +16,7 @@ check-fmt:
 	@$(CARGO) +nightly fmt -- --check
 
 clippy:
-	@$(CARGO) clippy
+	@$(CARGO) clippy --all-targets -- -D warnings
 
 clippy-fix:
 	@$(CARGO) clippy --fix --allow-dirty

@@ -302,6 +302,10 @@ mod tests {
 
     use super::*;
 
+    #[allow(
+        clippy::missing_fields_in_debug,
+        reason = "Not every field needs to be in debug and this is just for tests."
+    )]
     impl fmt::Debug for Job {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.debug_struct("Job")
@@ -366,6 +370,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines, reason = "Many lines are due to large test.")]
     fn test_sort_jobs() {
         let mut tab = Anacrontab {
             max_random_delay: None,
@@ -435,11 +440,11 @@ mod tests {
         tab.sort_jobs(true);
 
         // Jobs should be sorted by delay first, then by tab_line
-        assert_eq!(tab.jobs[0].identifier.as_ref(), "job1");
-        assert_eq!(tab.jobs[1].identifier.as_ref(), "job2");
-        assert_eq!(tab.jobs[2].identifier.as_ref(), "job3");
-        assert_eq!(tab.jobs[3].identifier.as_ref(), "job4");
-        assert_eq!(tab.jobs[4].identifier.as_ref(), "job5");
+        assert_eq!(tab.jobs.first().map(|job| job.identifier.as_ref()), Some("job1"));
+        assert_eq!(tab.jobs.get(1).map(|job| job.identifier.as_ref()), Some("job2"));
+        assert_eq!(tab.jobs.get(2).map(|job| job.identifier.as_ref()), Some("job3"));
+        assert_eq!(tab.jobs.get(3).map(|job| job.identifier.as_ref()), Some("job4"));
+        assert_eq!(tab.jobs.get(4).map(|job| job.identifier.as_ref()), Some("job5"));
 
         // Test with different arg_num values and now flag
         tab.jobs = vec![
@@ -470,8 +475,14 @@ mod tests {
         tab.sort_jobs(true);
 
         // With now=true, arg_num takes precedence
-        assert_eq!(tab.jobs[0].identifier.as_ref(), "job_high_priority");
-        assert_eq!(tab.jobs[1].identifier.as_ref(), "job_low_priority");
+        assert_eq!(
+            tab.jobs.first().map(|job| job.identifier.as_ref()),
+            Some("job_high_priority")
+        );
+        assert_eq!(
+            tab.jobs.get(1).map(|job| job.identifier.as_ref()),
+            Some("job_low_priority")
+        );
     }
 
     #[test]
@@ -590,16 +601,16 @@ mod tests {
             if let Some(first_job) = tab2.jobs.first()
                 && let Ok(vars) = get_environment_variables_slice(&env_vars, first_job.env_variables_stop_at)
             {
-                assert_eq!(vars.first().map(|s| s.as_str()), Some("SHELL=/bin/sh"));
-                assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=a"));
+                assert_eq!(vars.first().map(String::as_str), Some("SHELL=/bin/sh"));
+                assert_eq!(vars.last().map(String::as_str), Some("TEST_VAR=a"));
             }
 
             if let Some(third_job) = tab2.jobs.get(2)
                 && let Ok(vars) = get_environment_variables_slice(&env_vars, third_job.env_variables_stop_at)
             {
-                assert_eq!(vars.last().map(|s| s.as_str()), Some("TEST_VAR=b"));
+                assert_eq!(vars.last().map(String::as_str), Some("TEST_VAR=b"));
             }
-        };
+        }
     }
 
     #[test]
@@ -612,7 +623,7 @@ mod tests {
         if let Ok((tab3, _, complained)) = wrongtab {
             assert!(complained);
             assert!(tab3.jobs.is_empty());
-        };
+        }
     }
 
     #[test]
@@ -627,7 +638,7 @@ mod tests {
             ("", false),
             ("cron.weekly", false),
         ] {
-            assert_eq!(job_match(job_arg, identifier), result)
+            assert_eq!(job_match(job_arg, identifier), result);
         }
     }
 }
