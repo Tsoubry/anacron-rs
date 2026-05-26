@@ -133,7 +133,10 @@ pub fn get_current_seconds() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        panic,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     use super::*;
 
@@ -147,9 +150,9 @@ mod tests {
 
     #[test]
     fn test_day_num() {
-        assert_eq!(day_num(2024, 1, 1), 738886);
-        assert_eq!(day_num(2024, 2, 29), 738945);
-        assert_eq!(day_num(2023, 2, 28), 738579);
+        assert_eq!(day_num(2024, 1, 1), 738_886);
+        assert_eq!(day_num(2024, 2, 29), 738_945);
+        assert_eq!(day_num(2023, 2, 28), 738_579);
         assert_eq!(day_num(2023, 13, 1), -1);
         assert_eq!(day_num(2023, 2, 30), -1);
     }
@@ -157,7 +160,7 @@ mod tests {
     #[test]
     fn test_function_panics() {
         for function in [days_last_month, days_this_month, days_last_year, days_this_year] {
-            let result = std::panic::catch_unwind(|| function());
+            let result = panic::catch_unwind(function);
             assert!(result.is_ok());
         }
     }
@@ -169,6 +172,6 @@ mod tests {
 
         let time_now_secs = time_now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
-        assert!(start.seconds as u64 == time_now_secs || start.seconds as u64 == time_now_secs + 1);
+        assert!(start.seconds.cast_unsigned() == time_now_secs || start.seconds.cast_unsigned() == time_now_secs + 1);
     }
 }
