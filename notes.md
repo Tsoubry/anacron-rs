@@ -95,9 +95,7 @@ Tools to try:
 
 ### Bugs in the Original Anacron I Found
 
-To solve or not to solve?
-
-- There seemed to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
+- There seems to be a bug with the PREFERRED_HOUR, more specifically at the parsing part.
 This is also reported by some other community member, but isn't fixed yet.
 - The rng initialization method uses a seed that overflows the max size srandom expects because it uses current microseconds.
-So the random delay isn't truly random.
+So the random delay isn't truly random and in fact is never working if the env variable RANDOM_DELAY is set.
