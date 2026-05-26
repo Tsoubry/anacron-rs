@@ -202,22 +202,13 @@ mod tests {
     fn parse_known_long_options() {
         assert!(matches!(parse_long_option("help"), Some(LongOption::Help)));
         assert!(matches!(parse_long_option("version"), Some(LongOption::Version)));
-        assert!(matches!(
-            parse_long_option("no-daemon"),
-            Some(LongOption::NoDaemon)
-        ));
-        assert!(matches!(
-            parse_long_option("anacrontab"),
-            Some(LongOption::Anacrontab)
-        ));
+        assert!(matches!(parse_long_option("no-daemon"), Some(LongOption::NoDaemon)));
+        assert!(matches!(parse_long_option("anacrontab"), Some(LongOption::Anacrontab)));
     }
 
     #[test]
     fn parse_long_options_with_prefix() {
-        assert!(matches!(
-            parse_long_option("--serialize"),
-            Some(LongOption::Serialize)
-        ));
+        assert!(matches!(parse_long_option("--serialize"), Some(LongOption::Serialize)));
         assert!(matches!(
             parse_long_option("--update-only"),
             Some(LongOption::UpdateOnly)
