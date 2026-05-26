@@ -171,7 +171,15 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
+
+    #[test]
+    fn test_build_path() {
+        let path = build_path("/var/spool/anacron", "cron.daily");
+        assert_eq!(path, PathBuf::from("/var/spool/anacron/cron.daily"));
+    }
 
     #[test]
     fn test_unbiased_rand() {

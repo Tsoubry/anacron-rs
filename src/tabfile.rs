@@ -328,6 +328,44 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_start_hours() {
+        assert_eq!(parse_start_hours("6-14"), Some((6, 14)));
+        assert_eq!(parse_start_hours("14-6"), None);
+        assert_eq!(parse_start_hours("abc"), None);
+    }
+
+    #[test]
+    fn test_parse_env_var() {
+        let mut tab = Anacrontab {
+            jobs: Vec::new(),
+            max_random_delay: None,
+            preferred_hour: None,
+            start_hours: None,
+            start_hours_end: None,
+        };
+
+        assert!(parse_env_var("RANDOM_DELAY=30", &mut tab));
+        assert_eq!(tab.max_random_delay, Some(30));
+
+        assert!(parse_env_var("START_HOURS_RANGE=6-14", &mut tab));
+        assert_eq!(tab.start_hours, Some(6));
+        assert_eq!(tab.start_hours_end, Some(14));
+
+        assert!(parse_env_var("PREFERRED_HOUR=10", &mut tab));
+        assert_eq!(tab.preferred_hour, Some(10));
+
+        assert!(!parse_env_var("PREFERRED_HOUR=24", &mut tab));
+        assert!(!parse_env_var("START_HOURS_RANGE=14-6", &mut tab));
+    }
+
+    #[test]
+    fn test_valid_identifier() {
+        assert!(valid_identifier("cron.daily"));
+        assert!(!valid_identifier("cron/daily"));
+        assert!(!valid_identifier("cron daily"));
+    }
+
+    #[test]
     fn test_sort_jobs() {
         let mut tab = Anacrontab {
             max_random_delay: None,
