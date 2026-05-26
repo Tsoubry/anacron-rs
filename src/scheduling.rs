@@ -520,8 +520,11 @@ mod tests {
             ("20041201", (2004, 12, 1)),
             ("99991004", (9999, 10, 4)),
         ] {
-            let buf: [u8; 8] = str_in.as_bytes().try_into().expect("parse into bytes failed");
-            assert_eq!(parse_bytes_ymd(buf), result)
+            let buf_result: Result<[u8; 8], _> = str_in.as_bytes().try_into();
+            assert!(buf_result.is_ok());
+            if let Ok(buf) = buf_result {
+                assert_eq!(parse_bytes_ymd(buf), result);
+            }
         }
     }
 
@@ -529,6 +532,7 @@ mod tests {
     fn test_run_command() {
         // SAFETY: a fork is required for this test, otherwise it breaks the whole testing suite
         unsafe {
+            #[allow(clippy::unwrap_used, reason = "Allow unwrap in tests.")]
             match fork().unwrap() {
                 ForkResult::Child => {
                     // The command itself actually doesn't matter, will succeed with /bin/false too.
