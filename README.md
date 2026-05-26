@@ -13,3 +13,4 @@ Anacron-rs is backwards compatible with the original Anacron with some important
 Sometimes warnings are used instead.
 If the original anacron would've returned a non-zero exit code, then anacron-rs will do the same.
 - In no-daemon mode, logs are also outputted to stdout/stderr (in addition to the syslog), similar to the behavior of `NO_MAIL_OUTPUT=true`.
+- GNU-style long options are supported in addition to short options (for example `--help` and `--version`), while the original Anacron CLI only supports short options.

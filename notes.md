@@ -72,6 +72,7 @@ Setting this variable is no longer necessary.
   - explain() is an info! in Rust
   - complain() is not an error message but a warn! in Rust
   - die() is equal to a CriticalError and will log an error! in Rust
+- anacron-rs accepts GNU-style long options (`--help`, `--version`, `--serialize`, etc.), unlike the original source in `original_anacron/main.c`, which parses short options only.
 
 ## Fuzzing
 
