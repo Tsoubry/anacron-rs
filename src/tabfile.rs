@@ -170,11 +170,10 @@ fn parse_job(
         let full_command = iter::once(command).chain(split_job).collect::<Box<[_]>>().join(" ");
 
         if let Ok(parsed_delay) = delay_raw.parse::<u32>() {
-            // TODO: consider fnmatch wildcard for job args
             let arg_num = match job_args {
                 Some(jobs) => jobs
                     .iter()
-                    .position(|i| *i == id_raw)
+                    .position(|job_arg| job_match(job_arg, id_raw))
                     .and_then(|x| isize::try_from(x).ok())
                     .unwrap_or(-1),
                 None => 0, // No job args is equal to "*", so include all jobs with the same priority 0
@@ -281,6 +280,19 @@ pub fn get_environment_variables_slice(env_vars: &EnvVars, stop_at: usize) -> Pr
 
 fn valid_identifier(raw_ident: &str) -> bool {
     raw_ident.chars().all(|char| char != '/' && !char.is_whitespace())
+}
+
+// Either an exact match or a wildcard match
+fn job_match(job_arg: &str, identifier: &str) -> bool {
+    let mut splitted = job_arg.split('*');
+
+    if let Some(start) = splitted.next()
+        && let Some(end) = splitted.next()
+    {
+        return identifier.starts_with(start) && identifier.ends_with(end);
+    }
+
+    job_arg == identifier
 }
 
 #[cfg(test)]
@@ -563,5 +575,21 @@ mod tests {
             assert!(complained);
             assert!(tab3.jobs.is_empty());
         };
+    }
+
+    #[test]
+    fn test_job_match() {
+        let identifier = "cron.daily";
+
+        for (job_arg, result) in [
+            ("cron*", true),
+            ("*.daily", true),
+            ("cron.*y", true),
+            ("cron.daily", true),
+            ("", false),
+            ("cron.weekly", false),
+        ] {
+            assert_eq!(job_match(job_arg, identifier), result)
+        }
     }
 }
