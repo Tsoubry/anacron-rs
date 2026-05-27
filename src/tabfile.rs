@@ -141,7 +141,7 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
                 }
             }
             "MAILTO" => {
-                warn!("anacron: No mailing support in {PROGRAM_NAME_UPPER}, not mailing output");
+                warn!("No mailing support in {PROGRAM_NAME_UPPER}, not mailing output");
             }
             _ => (),
         }
@@ -251,7 +251,7 @@ pub fn parse_anacrontab(path: &str, job_args: Option<&[&str]>) -> ProcessResult<
         .for_each(|(line_number, line)| {
             // Remark: in the original anacron handling of errors happens differently and returns reg_err or reg_invalid
             // depending on the situation.
-            warn!("anacron: Invalid syntax in {path} on line {line_number}: {line} - skipping this line");
+            warn!("Invalid syntax in {path} on line {line_number}: {line} - skipping this line");
             complained = true;
         });
 

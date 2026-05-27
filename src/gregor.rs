@@ -6,6 +6,8 @@
 use chrono::{DateTime, Datelike as _, Local};
 use log::info;
 
+use crate::cli::PROGRAM_NAME_UPPER;
+
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
     28, // Feb (non-leap)
@@ -44,7 +46,7 @@ impl Start {
 
         let day = day_num(year, month.cast_signed(), day_of_month.cast_signed());
 
-        info!("Anacron started on {year:04}-{month:02}-{day_of_month:02}");
+        info!("{PROGRAM_NAME_UPPER} started on {year:04}-{month:02}-{day_of_month:02}");
         Start {
             seconds,
             day,

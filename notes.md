@@ -92,6 +92,11 @@ Outputs:
 - syslog
 - spool files
 
+Tests:
+
+- tabparsing + update_only
+- job runs/scheduling. Includes signals, multiple anacron runs,...
+
 ## Other Remarks
 
 - Lots of refactors were needed, sometimes it's better to start with something simple that works, refactor later.
