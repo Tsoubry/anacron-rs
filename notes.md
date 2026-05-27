@@ -31,8 +31,6 @@ but not secure for system tools.
 
 ### Safety and Correctness
 
-Focus on why we use some 'unsafe' in some places, and why it's ok.
-
 Interesting article followed to check for things Rust doesn't guard directly for: <https://corrode.dev/blog/bugs-rust-wont-catch/>.
 
 ### Forking in Linux
@@ -64,7 +62,8 @@ Setting this variable is no longer necessary.
   - anacron-rs release: ~430kb, it only uses limited functionality from libc.
   Most of the binary is the Rust std lib, which has many extra safety guarantees.
   - minified anacron-rs: ~190kb, this requires nightly rust and some special features.
-- Idle memory usage: almost exactly the same between variants (around 300kb).
+- Idle memory usage: depends a lot on the metrics and OS/kernel version used.
+On Ubuntu, the memory used by Anacron-rs was quite a bit lower than the original version.
 - Code size:
   - Anacron: ~ 2100 lines
   - Anacron-rs: ~ 1600 lines
@@ -78,6 +77,20 @@ Setting this variable is no longer necessary.
 Tools to try:
 
 - <https://github.com/uutils/coreutils/tree/37ac49ee35f52f8fad557911dba9f0e7f0b4ce1b/fuzz/uufuzz>
+
+Inputs:
+
+- cli args
+- anacrontab
+- spool files
+- signals
+- current time
+
+Outputs:
+
+- stdout/stderr + exitcodes
+- syslog
+- spool files
 
 ## Other Remarks
 
