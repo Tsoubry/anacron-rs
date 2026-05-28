@@ -22,8 +22,8 @@ cfg_select! {
 }
 
 // Whether to suppress INFO messages.
-pub static QUIET_LOG: AtomicBool = AtomicBool::new(false);
-pub static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+static QUIET_LOG: AtomicBool = AtomicBool::new(false);
+static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 // Something is wrong with the Formatter3164 of Syslog, using it causes duplicates of hostname, process and pid.
 // This is a custom implementation.

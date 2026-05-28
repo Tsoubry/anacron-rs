@@ -153,7 +153,7 @@ pub fn get_primary_pid() -> u32 {
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "False positive.")]
-pub fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
+fn fake_job(ident: Rc<str>, fd: OwnedFd, year: i32, month: u32, day_of_month: u32) -> ProcessResult<()> {
     update_timestamp_file(fd, Rc::clone(&ident), year, month, day_of_month)?;
     info!("Updated timestamp for job `{ident}` to {year:04}{month:02}{day_of_month:02}.");
     Ok(())
