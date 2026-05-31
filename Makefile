@@ -38,7 +38,7 @@ clean:
 	@$(CARGO) clean
 
 package: release-small
-	zip target/anacron-rs.zip target/x86_64-unknown-linux-gnu/release/anacron-rs
+	zip -j -o target/anacron-rs.zip target/x86_64-unknown-linux-gnu/release/anacron-rs
 
 test:
 	@$(CARGO) test
