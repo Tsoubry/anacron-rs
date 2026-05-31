@@ -117,3 +117,56 @@ Tests:
 This is also reported by some other community member, but isn't fixed yet.
 - The rng initialization method uses a seed that overflows the max size srandom expects because it uses current microseconds.
 So the random delay isn't truly random and in fact is never working if the env variable RANDOM_DELAY is set.
+
+### Why not Systemd Timers?
+
+Here are genuine technical reasons to prefer anacron, beyond personal preference or tooling availability:
+
+1. **Laptops and Desktops That Are Frequently Off or Suspended**
+Anacron is designed for machines that aren't running 24/7.
+If a job was scheduled while the machine was off, anacron runs it **on next boot** (after a configurable delay).
+Systemd timers with `OnCalendar=` simply miss the window — you'd need to add `Persistent=true` to approximate this,
+but anacron handles it more naturally as a first-class concept.
+
+2. **You Only Care About "Daily/Weekly/Monthly" Granularity, Not Exact Times**
+Anacron's model is deliberately coarse: *"run this once per N days."*.
+It tracks the **last run date** in a timestamp file and doesn't care *when* during the day it runs.
+This is simpler to reason about for maintenance tasks like log rotation, cache cleanup,
+or backups where exact timing is irrelevant.
+
+3. **Avoiding Thundering Herd on Multi-User or Shared Systems**
+Anacron has a built-in **random delay** (`RANDOM_DELAY`) and a **start delay** (`delay` per job),
+which naturally spreads jobs out after boot.
+On a shared system where many users log in at once, this avoids all maintenance tasks hammering disk/network simultaneously.
+
+4. **Simpler Auditing of "Was This Job Run Recently?"**
+Anacron stores plain timestamp files (typically in `/var/spool/anacron/`).
+It's trivially easy to check when a job last ran with `cat /var/spool/anacron/cron.daily`
+— no `journalctl`, no `systemctl show`, just a date string. Useful in locked-down or audited environments.
+
+5. **Running Jobs as a Non-Root User Without System-Level Configuration**
+A regular user can run `anacron -t ~/.anacron/tab -S ~/.anacron/spool` entirely in their home directory
+with **zero system privileges**.
+Setting up a persistent user systemd timer requires `loginctl enable-linger` or root cooperation,
+which isn't always possible (e.g., HPC clusters, shared hosting).
+
+6. **Portability Across Unix-Like Systems**
+If you're writing scripts or configurations that need to run on **macOS, BSDs, or older Linux distros**,
+anacron is far more portable. Systemd is Linux-only, making anacron the better choice for cross-platform maintenance scripts.
+
+7. **Embedded or Container-Adjacent Systems With Minimal Init**
+On systems using a lightweight init (like `runit`, `s6`, or `openrc`) or in containers that run a minimal process tree,
+anacron can be dropped in to handle periodic jobs without needing the full systemd stack running.
+
+8. **It's much easier to run jobs sequentially with -s**
+
+#### Summary Table
+
+| Scenario | Anacron | Systemd Timer |
+|---|---|---|
+| Machine frequently off/sleeping | ✅ Native | ⚠️ Needs `Persistent=true` |
+| Coarse daily/weekly granularity | ✅ Simple | ⚙️ Works but overengineered |
+| Non-root user, no linger access | ✅ Yes | ❌ Restricted |
+| Cross-platform (macOS/BSD) | ✅ Yes | ❌ Linux only |
+| Easy last-run audit | ✅ Plain file | ⚙️ Requires journalctl |
+| Spread load after boot | ✅ Built-in | ⚙️ Manual `RandomizedDelaySec=` |
