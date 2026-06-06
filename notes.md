@@ -25,7 +25,7 @@ I could use the original qsort from libc. But that's unsafe and it's still not v
 
 ### File Descriptors
 
-At first I saw all these OwnedFd being used in clang, didn't understand it but copied it all.
+At first I saw all these OwnedFd being used in C, didn't understand it but copied it all.
 Later on I learned this is a best practice, the default way to read/write files with Rust is fine for normal users
 but not secure for system tools.
 
@@ -110,6 +110,8 @@ Tests:
   - Once you have your structure where you use e.g. &Job,
   it's very difficult to refactor when you need to add new fields with mutability.
   Interior mutability (Cell) to the rescue, which worked perfectly for me and didn't risk any mistakes due to control flow.
+- FreeBSD should be supported, with a minor change (see the freebsd branch).
+I'm just not able to compile and test it since I don't have the require setup.
 
 ### Bugs in the Original Anacron I Found
 
