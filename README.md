@@ -3,7 +3,7 @@
 This project is a Rust rewrite of Anacron. For the original Anacron project, see <https://github.com/cronie-crond/cronie/tree/master/anacron>.
 
 More info on the usage of Anacron can be found at <https://www.man7.org/linux/man-pages/man8/anacron.8.html>
-or in Youtube video at <https://www.youtube.com/watch?v=IIoF_ELr4jA>.
+or on Youtube at <https://www.youtube.com/watch?v=IIoF_ELr4jA>.
 
 Anacron-rs is backwards compatible with the original Anacron with some important caveats.
 
