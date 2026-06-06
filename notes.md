@@ -111,7 +111,8 @@ Tests:
   it's very difficult to refactor when you need to add new fields with mutability.
   Interior mutability (Cell) to the rescue, which worked perfectly for me and didn't risk any mistakes due to control flow.
 - FreeBSD should be supported, with a minor change (see the freebsd branch).
-I'm just not able to compile and test it since I don't have the require setup.
+I'm just not able to compile and test it since I don't have the required setup.
+- This project also compiles for Musl (use --target x86_64-unknown-linux-musl).
 
 ### Bugs in the Original Anacron I Found
 
