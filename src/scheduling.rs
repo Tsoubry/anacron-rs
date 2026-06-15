@@ -58,6 +58,8 @@ pub fn consider_job(
     if let Ok(buf) = read_timestamp_file(fd.as_fd())
         && !cli_args.force
     {
+        debug!("Parse buf: {buf:?}");
+        
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 
@@ -71,6 +73,7 @@ pub fn consider_job(
         // if day_delta is negative, we assume there was a clock skew and re-run any affected jobs
         // otherwise we check if the job's time has come
         if day_delta >= 0 && day_delta < (period_days.cast_signed()) {
+            debug!("Skip job 1");
             // yes, skip job
             return Ok(None);
         }
@@ -103,6 +106,7 @@ pub fn consider_job(
             debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
+                debug!("Skip job 1");
                 return Ok(None);
             }
         }
@@ -137,6 +141,7 @@ pub fn consider_job(
 
     // no! try to grab the lock
     if lock_file(fd.as_fd())? {
+        debug!("Grab the lock");
         Ok(Some(fd))
     } else {
         info!("Job `{}` locked by another anacron - skipping.", job.identifier);
