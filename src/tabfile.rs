@@ -1,6 +1,6 @@
 use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc};
 
-use log::warn;
+use log::{debug, warn};
 use nix::unistd::Pid;
 
 use crate::{
@@ -80,6 +80,7 @@ impl Anacrontab {
 
             if job.arg_num != -1 && (cli_args.update_only || cli_args.testing_only || job_fd.is_some()) {
                 idx = idx.saturating_add(1);
+                debug!("Setting file descriptor for job {}: {:?}", job.identifier, job_fd);
                 job.file_descriptor.set(job_fd);
             } else {
                 let _ = self.jobs.swap_remove(idx);

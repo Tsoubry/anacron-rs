@@ -54,7 +54,7 @@ fn run() -> ProcessResult<()> {
     ensure_utf8_locale();
 
     let (tab, env_vars, complained) = parse_anacrontab(arguments.anacrontab, arguments.jobs.as_deref())?;
-    ensure_spool_dir(arguments.spooldir)?;
+    ensure_spool_dir(arguments.spooldir).map_err(CriticalError::TsDir)?;
     let jobs = tab.arrange_jobs(&arguments, &start)?;
 
     if arguments.testing_only {
