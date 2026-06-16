@@ -173,7 +173,7 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{os::fd::AsFd, path::PathBuf};
 
     use super::*;
 
@@ -190,5 +190,22 @@ mod tests {
         let max_in = 30;
 
         (0..100).for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
+    }
+
+    #[test]
+    fn test_read_timestamp_file() {
+        let ts_file = open_timestamp_file("tests", Rc::from("sample_spoolfile"));
+        assert!(ts_file.is_ok());
+
+        if let Ok(fd) = ts_file {
+            let buf = read_timestamp_file(fd.as_fd());
+
+            let expected: Result<[u8; 8], _> = "20260611".as_bytes().try_into();
+
+            match (buf, expected) {
+                (Ok(got), Ok(exp)) => assert_eq!(got, exp),
+                _ => panic!("expected both values to be Ok"),
+            }
+        }
     }
 }

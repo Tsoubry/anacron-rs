@@ -57,10 +57,10 @@ pub fn consider_job(
     let buf = read_timestamp_file(fd.as_fd())
         .map_err(|io_err| CriticalError::TsFileRead(Rc::clone(&job.identifier), io_err))?;
 
+    debug!("Read buf: {buf:?}");
+
     // Is it too early?
     if !cli_args.force && !buf.iter().any(|byte| byte == &0_u8) {
-        debug!("Read buf: {buf:?}");
-
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 
