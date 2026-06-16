@@ -106,7 +106,7 @@ pub fn consider_job(
             debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
-                debug!("Skip job 1");
+                debug!("Skip job 2");
                 return Ok(None);
             }
         }
@@ -138,6 +138,8 @@ pub fn consider_job(
             return Ok(None);
         }
     }
+
+    debug!("Not skipping job");
 
     // no! try to grab the lock
     if lock_file(fd.as_fd())? {
