@@ -102,9 +102,11 @@ pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<[u8; 8]> {
     let mut file = File::from(cloned_fd);
     let mut buf = [0_u8; 8];
 
-    file.read_exact(&mut buf[..])?;
-
-    Ok(buf)
+    match file.read_exact(&mut buf) {
+        Ok(()) => Ok(buf),
+        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => Ok(buf), // new or empty file
+        Err(err) => Err(err),
+    }
 }
 
 pub fn ensure_spool_dir(spooldir: &str) -> io::Result<()> {
@@ -171,7 +173,7 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{error, io, os::fd::AsFd as _, path::PathBuf};
 
     use super::*;
 
@@ -188,5 +190,21 @@ mod tests {
         let max_in = 30;
 
         (0..100).for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
+    }
+
+    #[test]
+    fn test_read_timestamp_file() -> Result<(), Box<dyn error::Error>> {
+        let fd = open_timestamp_file("tests", Rc::from("sample_spoolfile"))?;
+        let buf = read_timestamp_file(fd.as_fd());
+
+        let expected: Result<[u8; 8], _> = "20260611".as_bytes().try_into();
+
+        match (buf, expected) {
+            (Ok(got), Ok(exp)) => {
+                assert_eq!(got, exp);
+                Ok(())
+            }
+            _ => Err(Box::new(io::Error::other("Fail test!"))),
+        }
     }
 }

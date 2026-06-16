@@ -54,10 +54,14 @@ pub fn consider_job(
 ) -> ProcessResult<Option<OwnedFd>> {
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
+    let buf = read_timestamp_file(fd.as_fd())
+        .map_err(|io_err| CriticalError::TsFileRead(Rc::clone(&job.identifier), io_err))?;
+
+    // no need to consider the time
+    if cli_args.update_only {
+    }
     // Is it too early?
-    if let Ok(buf) = read_timestamp_file(fd.as_fd())
-        && !cli_args.force
-    {
+    else if !cli_args.force && !buf.iter().any(|byte| byte == &0_u8) {
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 
@@ -71,6 +75,7 @@ pub fn consider_job(
         // if day_delta is negative, we assume there was a clock skew and re-run any affected jobs
         // otherwise we check if the job's time has come
         if day_delta >= 0 && day_delta < (period_days.cast_signed()) {
+            debug!("Skip job {}", job.identifier);
             // yes, skip job
             return Ok(None);
         }
@@ -103,6 +108,7 @@ pub fn consider_job(
             debug!("Checking against {day_delta} with {period}");
 
             if day_delta < period && day_delta != bypass {
+                debug!("Skip job {}", job.identifier);
                 return Ok(None);
             }
         }
@@ -135,8 +141,11 @@ pub fn consider_job(
         }
     }
 
+    debug!("Not skipping job {}", job.identifier);
+
     // no! try to grab the lock
     if lock_file(fd.as_fd())? {
+        debug!("Grab the lock");
         Ok(Some(fd))
     } else {
         info!("Job `{}` locked by another anacron - skipping.", job.identifier);
@@ -221,7 +230,7 @@ pub fn set_signal_handling() -> ProcessResult<()> {
     reason = "Calculating date from ascii characters is unittested."
 )]
 fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
-    let digit = |byte: u8| i32::from(byte - b'0');
+    let digit = |byte: u8| i32::from(byte.saturating_sub(b'0'));
     let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
     let month = digit(buf[4]) * 10 + digit(buf[5]);
     let day = digit(buf[6]) * 10 + digit(buf[7]);
@@ -526,6 +535,8 @@ mod tests {
                 assert_eq!(parse_bytes_ymd(buf), result);
             }
         }
+
+        assert_eq!(parse_bytes_ymd([0_u8; 8]), (0, 0, 0));
     }
 
     #[test]
