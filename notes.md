@@ -58,10 +58,11 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 When running in no_daemon mode the functionality is the same as having set NO_MAIL_OUTPUT=true.
 Setting this variable is no longer necessary.
 - Binary sizes are different
-  - original: 34kb, but it uses libc a lot with is dynamically linked.
-  - anacron-rs release: ~430kb, it only uses limited functionality from libc.
+  - Original: 34kb, uses glibc a lot which is dynamically linked.
+  - Anacron-rs release: ~430kb, it only uses limited functionality from glibc.
   Most of the binary is the Rust std lib, which has many extra safety guarantees.
-  - minified anacron-rs: ~190kb, this requires nightly rust and some special features.
+  - Minified Anacron-rs: ~190kb, this requires nightly rust and some special features.
+  - Anacron-rs as static binary using the musl target: ~530kb.
 - Idle memory usage: depends a lot on the metrics and OS/kernel version used.
 On Ubuntu, the memory used by Anacron-rs was quite a bit lower than the original version.
 - Code size:
