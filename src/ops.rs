@@ -173,7 +173,7 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::{os::fd::AsFd, path::PathBuf};
+    use std::{error, io, os::fd::AsFd as _, path::PathBuf};
 
     use super::*;
 
@@ -193,19 +193,18 @@ mod tests {
     }
 
     #[test]
-    fn test_read_timestamp_file() {
-        let ts_file = open_timestamp_file("tests", Rc::from("sample_spoolfile"));
-        assert!(ts_file.is_ok());
+    fn test_read_timestamp_file() -> Result<(), Box<dyn error::Error>> {
+        let fd = open_timestamp_file("tests", Rc::from("sample_spoolfile"))?;
+        let buf = read_timestamp_file(fd.as_fd());
 
-        if let Ok(fd) = ts_file {
-            let buf = read_timestamp_file(fd.as_fd());
+        let expected: Result<[u8; 8], _> = "20260611".as_bytes().try_into();
 
-            let expected: Result<[u8; 8], _> = "20260611".as_bytes().try_into();
-
-            match (buf, expected) {
-                (Ok(got), Ok(exp)) => assert_eq!(got, exp),
-                _ => panic!("expected both values to be Ok"),
+        match (buf, expected) {
+            (Ok(got), Ok(exp)) => {
+                assert_eq!(got, exp);
+                Ok(())
             }
+            _ => Err(Box::new(io::Error::other("Fail test!"))),
         }
     }
 }

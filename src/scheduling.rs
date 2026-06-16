@@ -172,7 +172,7 @@ pub fn fake_jobs(jobs: Box<[Job]>, start: &Start) -> ProcessResult<()> {
         let fd = job
             .file_descriptor
             .take()
-            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
+            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?; // TODO: this is triggering
         fake_job(job.identifier, fd, start.year, start.month, start.day_of_month)?;
     }
 
@@ -229,7 +229,7 @@ pub fn set_signal_handling() -> ProcessResult<()> {
     reason = "Calculating date from ascii characters is unittested."
 )]
 fn parse_bytes_ymd(buf: [u8; 8]) -> (i32, i32, i32) {
-    let digit = |byte: u8| i32::from(byte - b'0'); // TODO: this panics, rewrite and new unittest!!!!
+    let digit = |byte: u8| i32::from(byte.saturating_sub(b'0'));
     let year = digit(buf[0]) * 1000 + digit(buf[1]) * 100 + digit(buf[2]) * 10 + digit(buf[3]);
     let month = digit(buf[4]) * 10 + digit(buf[5]);
     let day = digit(buf[6]) * 10 + digit(buf[7]);
@@ -534,6 +534,8 @@ mod tests {
                 assert_eq!(parse_bytes_ymd(buf), result);
             }
         }
+
+        assert_eq!(parse_bytes_ymd([0_u8; 8]), (0, 0, 0));
     }
 
     #[test]
