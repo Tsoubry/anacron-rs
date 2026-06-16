@@ -23,24 +23,29 @@ log = { version = "0.4.32", features = [
 nix = { version = "0.31.3", default-features = false, features = [
     "fs",
     "process",
-    "user",
     "signal",
+    "user",
 ] }
 syslog = "7.0"
 
 [profile.dev]
-codegen-units = 1 # Slower compile, but smaller binary
-lto = true        # Enable Link-Time Optimization
-opt-level = "z"   # Optimize for size
-panic = "unwind"  # Don't optimize here, unwinding code for panics is important (in the rare cases that it occurs).
-strip = true      # Removes debug symbols (Cargo 1.64+)
+panic = "unwind"
+strip = false
+
+[profile.debug-opt]
+codegen-units = 1
+debug-assertions = true
+inherits = "dev"
+lto = true
+opt-level = "z"
+strip = true
 
 [profile.release]
-codegen-units = 1 # Slower compile, but smaller binary
-lto = true        # Enable Link-Time Optimization
-opt-level = "z"   # Optimize for size
-panic = "unwind"  # Don't optimize here, unwinding code for panics is important (in the rare cases that it occurs).
-strip = true      # Removes debug symbols (Cargo 1.64+)
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "unwind"
+strip = true
 
 [lints.rust]
 arithmetic_overflow = "deny"
