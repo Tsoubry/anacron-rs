@@ -59,7 +59,7 @@ pub fn consider_job(
         && !cli_args.force
     {
         debug!("Parse buf: {buf:?}");
-        
+
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 

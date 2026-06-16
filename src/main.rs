@@ -23,8 +23,6 @@ use crate::{
 };
 
 fn main() -> AppResult {
-    // TODO: a big problem in daemon mode is that a panic remains silent. Add it to the syslog!
-    // And syslog debug doesn't work.
     run().into()
 }
 
