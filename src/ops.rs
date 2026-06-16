@@ -102,7 +102,10 @@ pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<[u8; 8]> {
     let mut file = File::from(cloned_fd);
     let mut buf = [0_u8; 8];
 
-    file.read_exact(&mut buf[..])?;
+    // TODO: Doesn't seem to work all the time or return err.
+    file.read_exact(&mut buf[..])?; // Also why is it buf[..] and not just buf?
+
+    // If buf stays at 0 it will cause problems later on, so avoid that.
 
     Ok(buf)
 }
