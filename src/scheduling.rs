@@ -57,10 +57,11 @@ pub fn consider_job(
     let buf = read_timestamp_file(fd.as_fd())
         .map_err(|io_err| CriticalError::TsFileRead(Rc::clone(&job.identifier), io_err))?;
 
-    debug!("Read buf: {buf:?}");
-
+    // no need to consider the time
+    if cli_args.update_only {
+    }
     // Is it too early?
-    if !cli_args.force && !buf.iter().any(|byte| byte == &0_u8) {
+    else if !cli_args.force && !buf.iter().any(|byte| byte == &0_u8) {
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 
@@ -140,7 +141,7 @@ pub fn consider_job(
         }
     }
 
-    debug!("Not skipping job");
+    debug!("Not skipping job {}", job.identifier);
 
     // no! try to grab the lock
     if lock_file(fd.as_fd())? {
@@ -172,7 +173,7 @@ pub fn fake_jobs(jobs: Box<[Job]>, start: &Start) -> ProcessResult<()> {
         let fd = job
             .file_descriptor
             .take()
-            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?; // TODO: this is triggering
+            .ok_or(CriticalError::GetFileDescriptor(Rc::clone(&job.identifier)))?;
         fake_job(job.identifier, fd, start.year, start.month, start.day_of_month)?;
     }
 

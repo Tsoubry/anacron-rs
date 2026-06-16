@@ -80,7 +80,7 @@ impl Anacrontab {
 
             if job.arg_num != -1 && (cli_args.update_only || cli_args.testing_only || job_fd.is_some()) {
                 idx = idx.saturating_add(1);
-                debug!("Setting file descriptor for job {job_fd:?}");
+                debug!("Setting file descriptor for job {}: {:?}", job.identifier, job_fd);
                 job.file_descriptor.set(job_fd);
             } else {
                 let _ = self.jobs.swap_remove(idx);
