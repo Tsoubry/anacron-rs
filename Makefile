@@ -24,6 +24,9 @@ clippy-fix:
 build:
 	@$(CARGO) build
 
+debug:
+	@$(CARGO) build --profile debug-opt
+
 release:
 	@$(CARGO) build --release
 
