@@ -54,10 +54,10 @@ pub fn consider_job(
 ) -> ProcessResult<Option<OwnedFd>> {
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
+    let buf = read_timestamp_file(fd.as_fd()).map_err(|_| CriticalError::TsFileRead(Rc::clone(&job.identifier)))?;
+
     // Is it too early?
-    if let Ok(buf) = read_timestamp_file(fd.as_fd())
-        && !cli_args.force
-    {
+    if !cli_args.force {
         debug!("Parse buf: {buf:?}");
 
         let (year, month, day) = parse_bytes_ymd(buf);
