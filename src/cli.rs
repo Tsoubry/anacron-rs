@@ -125,7 +125,7 @@ fn print_version() {
     let version = env!("CARGO_PKG_VERSION");
     print!(
         "{PROGRAM_NAME_UPPER} {version}\n\
-        {PROGRAM_NAME_UPPER} is a rewrite of Anacron in Rust.\n\
-        For the original project, check <https://github.com/cronie-crond/cronie/blob/master/README.anacron>.\n"
+        {PROGRAM_NAME_UPPER} is a rewrite of Anacron in Rust, see <https://github.com/Tsoubry/anacron-rs>.\n\
+        For the original project, check <https://github.com/cronie-crond/cronie/tree/master/anacron>.\n"
     );
 }
