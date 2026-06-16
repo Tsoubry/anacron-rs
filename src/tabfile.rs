@@ -82,7 +82,6 @@ impl Anacrontab {
                 idx = idx.saturating_add(1);
                 debug!("Setting file descriptor for job {job_fd:?}");
                 job.file_descriptor.set(job_fd);
-                
             } else {
                 let _ = self.jobs.swap_remove(idx);
             }

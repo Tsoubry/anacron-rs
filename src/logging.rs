@@ -2,13 +2,14 @@ use core::fmt::Display;
 use std::{
     error, io,
     os::unix::net::UnixDatagram,
+    panic,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
 
-use log::{Level, LevelFilter, Log, Metadata, Record};
+use log::{Level, LevelFilter, Log, Metadata, Record, error};
 use syslog::{Error as SyslogError, Facility, LogFormat, Logger, LoggerBackend, Result as SyslogResult, Severity};
 
 // Note: fixed, hardcoded value for logging, based on whether it was compiled with debug or release.
@@ -92,6 +93,11 @@ pub fn init_logger() {
     if let Err(error) = log::set_boxed_logger(Box::new(anacron_logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error), false);
     }
+
+    // This is so panics are also logged in the syslog.
+    panic::set_hook(Box::new(|info| {
+        error!("{info}");
+    }));
 }
 
 pub fn set_log_in_background() {
