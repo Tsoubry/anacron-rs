@@ -25,6 +25,12 @@ use nix::{
 
 use crate::error::{CriticalError, ProcessResult};
 
+#[cfg_attr(test, derive(Debug, PartialEq))]
+pub enum TsBuf {
+    Buf([u8; 8]),
+    Empty,
+}
+
 fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
@@ -96,15 +102,15 @@ pub fn update_timestamp_file(
     Ok(())
 }
 
-pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<[u8; 8]> {
+pub fn read_timestamp_file(fd: BorrowedFd) -> io::Result<TsBuf> {
     let cloned_fd = fd.try_clone_to_owned()?;
 
     let mut file = File::from(cloned_fd);
     let mut buf = [0_u8; 8];
 
     match file.read_exact(&mut buf) {
-        Ok(()) => Ok(buf),
-        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => Ok(buf), // new or empty file
+        Ok(()) => Ok(TsBuf::Buf(buf)),
+        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => Ok(TsBuf::Empty), // empty or invalid file
         Err(err) => Err(err),
     }
 }
@@ -201,7 +207,7 @@ mod tests {
 
         match (buf, expected) {
             (Ok(got), Ok(exp)) => {
-                assert_eq!(got, exp);
+                assert_eq!(got, TsBuf::Buf(exp));
                 Ok(())
             }
             _ => Err(Box::new(io::Error::other("Fail test!"))),
