@@ -28,7 +28,7 @@ use crate::{
     error::{CriticalError, ProcessResult},
     gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
     logging::set_log_in_background,
-    ops::{lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
+    ops::{TsBuf, lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
 };
 
@@ -54,14 +54,14 @@ pub fn consider_job(
 ) -> ProcessResult<Option<OwnedFd>> {
     let fd = open_timestamp_file(cli_args.spooldir, Rc::clone(&job.identifier))?;
 
-    let buf = read_timestamp_file(fd.as_fd())
+    let ts_buf = read_timestamp_file(fd.as_fd())
         .map_err(|io_err| CriticalError::TsFileRead(Rc::clone(&job.identifier), io_err))?;
 
-    // no need to consider the time
-    if cli_args.update_only {
-    }
     // Is it too early?
-    else if !cli_args.force && !buf.iter().any(|byte| byte == &0_u8) {
+    if let TsBuf::Buf(buf) = ts_buf
+        && !cli_args.update_only
+        && !cli_args.force
+    {
         let (year, month, day) = parse_bytes_ymd(buf);
         let day_number = day_num(year, month, day);
 
