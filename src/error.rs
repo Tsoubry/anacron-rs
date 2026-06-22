@@ -2,12 +2,13 @@ use std::{
     error, fmt, io, process,
     process::{ExitCode, Termination},
     rc::Rc,
+    sync::atomic::Ordering,
 };
 
 use log::error;
 use nix::errno::Errno;
 
-use crate::scheduling::get_primary_pid;
+use crate::{logging::LOGGER_INITIALIZED, scheduling::get_primary_pid};
 
 pub type ProcessResult<T> = Result<T, CriticalError>;
 
@@ -101,7 +102,11 @@ impl Termination for AppResult {
         match self.0 {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                error!("{err}");
+                if LOGGER_INITIALIZED.load(Ordering::Relaxed) {
+                    error!("{err}");
+                } else {
+                    eprintln!("{err}");
+                }
                 ExitCode::FAILURE
             }
         }

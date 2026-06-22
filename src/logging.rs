@@ -22,6 +22,9 @@ cfg_select! {
     }
 }
 
+// Whether the logger has already been initialized
+pub static LOGGER_INITIALIZED: AtomicBool = AtomicBool::new(false);
+
 // Whether to suppress INFO messages.
 static QUIET_LOG: AtomicBool = AtomicBool::new(false);
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
@@ -93,6 +96,8 @@ pub fn init_logger() {
     if let Err(error) = log::set_boxed_logger(Box::new(anacron_logger)).map(|()| log::set_max_level(LEVELFILTER)) {
         warn_no_logging(Box::new(error), false);
     }
+
+    LOGGER_INITIALIZED.store(true, Ordering::Relaxed);
 
     // This is so panics are also logged in the syslog.
     panic::set_hook(Box::new(|info| {
