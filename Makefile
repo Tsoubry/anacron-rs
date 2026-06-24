@@ -2,7 +2,7 @@
 
 CARGO = cargo
 
-.PHONY: all fmt check check-fmt clippy clippy-fix build release clean test check-all
+.PHONY: all fmt check check-fmt clippy clippy-fix build debug release release-small clean test check-all
 
 all: release
 
@@ -32,7 +32,7 @@ release:
 
 release-small:
 	# This requires nightly, and also `rustup component add rust-src --toolchain nightly`
-	RUSTFLAGS="-Zlocation-detail=none" cargo +nightly build \
+	RUSTFLAGS="-Zlocation-detail=none" $(CARGO) +nightly build \
         -Z build-std=std,panic_unwind \
         -Z build-std-features="optimize_for_size" \
         --target x86_64-unknown-linux-gnu --release
@@ -40,19 +40,7 @@ release-small:
 clean:
 	@$(CARGO) clean
 
-package: release-small
-	zip -j -o target/anacron-rs.zip target/x86_64-unknown-linux-gnu/release/anacron-rs
-
 test:
 	@$(CARGO) test
-
-test-requirements:
-	mkdir -p tests/spool
-
-test-original: test-requirements
-	cd tests && ./tests.sh "$(shell which anacron)"
-
-test-anacron-rs:
-	cd tests && ./tests.sh "../target/release/anacron-rs"
 
 check-all: check check-fmt clippy test
