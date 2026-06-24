@@ -1,0 +1,4 @@
+[submodule "cronie"]
+	path = cronie
+	url = https://github.com/cronie-crond/cronie
+	branch = master
