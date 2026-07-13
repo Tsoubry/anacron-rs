@@ -68,6 +68,7 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
     clippy::cast_possible_truncation,
     reason = "Safe downcast for low numbered flock args."
 )]
+#[cfg(target_os = "linux")]
 pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
     let flock = libc::flock {
         l_type: F_WRLCK as i16,
@@ -75,6 +76,28 @@ pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
         l_whence: SEEK_SET as i16,
         l_len: 0,
         l_pid: process::id().cast_signed(),
+    };
+
+    match fcntl(fd, FcntlArg::F_SETLK(&flock)) {
+        Ok(_) => Ok(true),
+        Err(errno) if errno != Errno::EACCES && errno != Errno::EAGAIN => Err(CriticalError::Fcntl),
+        Err(_) => Ok(false),
+    }
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "Safe downcast for low numbered flock args."
+)]
+#[cfg(target_os = "freebsd")]
+pub fn lock_file(fd: BorrowedFd) -> ProcessResult<bool> {
+    let flock = libc::flock {
+        l_type: F_WRLCK as i16,
+        l_start: 0,
+        l_whence: SEEK_SET as i16,
+        l_len: 0,
+        l_pid: process::id().cast_signed(),
+        l_sysid: 0,
     };
 
     match fcntl(fd, FcntlArg::F_SETLK(&flock)) {
