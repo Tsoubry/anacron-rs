@@ -37,6 +37,9 @@ release-small:
         -Z build-std-features="optimize_for_size" \
         --target x86_64-unknown-linux-gnu --release
 
+musl:
+	@$(CARGO) build --release --target x86_64-unknown-linux-musl
+
 clean:
 	@$(CARGO) clean
 
