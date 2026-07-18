@@ -1,7 +1,7 @@
 use std::{
     env,
     fs::{DirBuilder, File, OpenOptions, Permissions, set_permissions},
-    io::{self, Read as _, Write as _},
+    io::{self, Read as _, Seek as _, Write as _},
     os::{
         fd::BorrowedFd,
         unix::{
@@ -118,6 +118,10 @@ pub fn update_timestamp_file(
 
     // Truncate the file to overwrite existing contents
     file.set_len(0)
+        .map_err(|_| CriticalError::TsFileUpdate(Rc::clone(&job_ident)))?;
+
+    // set file offset to 0 before writing (important)
+    file.rewind()
         .map_err(|_| CriticalError::TsFileUpdate(Rc::clone(&job_ident)))?;
 
     writeln!(file, "{year:04}{month:02}{day_of_month:02}").map_err(|_| CriticalError::TsFileUpdate(job_ident))?;
