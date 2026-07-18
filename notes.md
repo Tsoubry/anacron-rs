@@ -52,6 +52,15 @@ Extremely weird. Makes it very hard/impossible to do correct and consistent erro
 
 - Signal handling mainly for receiving information back from the job that runs as a child process back to the parent.
 
+### Very Pesky Bug
+
+Something caused jobs to continue running even though they were already run that day and the spool file was updated.
+Pretty weird bug that was very difficult for me to solve because unittests and local testing didn't find the cause.
+Eventually I asked Github copilot with an advanced model and it found the bug see <https://github.com/Tsoubry/anacron-rs/tasks/a60cd0fd-045a-4c51-ad51-76cf09c63c9c>.
+It was really not trivial to find.
+
+Bugfix at commit `14a0110dd3e2b0bc191f23a1f4eff8d085af47f7`.
+
 ## Differences with the Original Anacron
 
 - No sendmail functionality, I think it's an old, dated construct that no one uses anymore.
