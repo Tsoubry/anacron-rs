@@ -123,7 +123,7 @@ pub fn consider_job(
         {
             debug!(
                 "The job's {} preferred hour {} was missed, skipping the job.",
-                &job.identifier, pref_hour
+                job.identifier, pref_hour
             );
 
             return Ok(None);
@@ -135,7 +135,7 @@ pub fn consider_job(
         {
             debug!(
                 "The job `{}` falls out of the {:02}:00-{:02}:00 hours range, skipping.",
-                &job.identifier, start_hours_defined, end_hours_defined
+                job.identifier, start_hours_defined, end_hours_defined
             );
             return Ok(None);
         }
@@ -376,10 +376,10 @@ fn tend_job(job: &Job, status: i32, running_jobs: &mut usize, start: &Start) -> 
     )?;
 
     match status {
-        0 => info!("Job `{}` terminated", &job.identifier),
-        _ if status >= SIGNAL_EXIT_CODE_START => info!("Job `{}` terminated due to signal {}", &job.identifier, status),
-        _ if status > 0 => info!("Job `{}` terminated (exit status: {})", &job.identifier, status),
-        _ => info!("Job `{}` terminated abnormally", &job.identifier),
+        0 => info!("Job `{}` terminated", job.identifier),
+        _ if status >= SIGNAL_EXIT_CODE_START => info!("Job `{}` terminated due to signal {}", job.identifier, status),
+        _ if status > 0 => info!("Job `{}` terminated (exit status: {})", job.identifier, status),
+        _ => info!("Job `{}` terminated abnormally", job.identifier),
     }
 
     job.pid.set(None);
@@ -448,7 +448,7 @@ pub fn launch_job(job: &Job, env_vars: &EnvVars, running_jobs: &mut usize) -> Pr
                 return Ok(());
             }
             ForkResult::Parent { child } => {
-                info!("Job `{}` started", &job.identifier);
+                info!("Job `{}` started", job.identifier);
                 job.pid.set(Some(child));
             }
         }
