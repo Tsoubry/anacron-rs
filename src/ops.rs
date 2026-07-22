@@ -206,7 +206,11 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::{error, io, os::fd::AsFd as _, path::PathBuf};
+    use std::{
+        error, fs, io,
+        os::fd::AsFd as _,
+        path::{Path, PathBuf},
+    };
 
     use super::*;
 
@@ -217,12 +221,27 @@ mod tests {
     }
 
     #[test]
-    fn test_unbiased_rand() {
-        // Not many checks we can do, even rand with a seed isn't 100% idempotent depending on the machine that runs it.
+    fn test_ensure_spool_dir_creates_directory() {
+        let path = "/tmp/anacron-rs-test-spool-creates";
+        drop(fs::remove_dir_all(path));
+        assert!(ensure_spool_dir(path).is_ok());
+        assert!(Path::new(path).is_dir());
+        drop(fs::remove_dir_all(path));
+    }
 
-        let max_in = 30;
+    #[test]
+    fn test_ensure_spool_dir_is_idempotent() {
+        let path = "/tmp/anacron-rs-test-spool-idempotent";
+        drop(fs::remove_dir_all(path));
+        assert!(ensure_spool_dir(path).is_ok());
+        // Calling a second time on an existing directory must also succeed
+        assert!(ensure_spool_dir(path).is_ok());
+        drop(fs::remove_dir_all(path));
+    }
 
-        (0..100).for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
+    #[test]
+    fn test_ensure_utf8_locale_does_not_panic() {
+        ensure_utf8_locale();
     }
 
     #[test]
@@ -239,5 +258,42 @@ mod tests {
             }
             _ => Err(Box::new(io::Error::other("Fail test!"))),
         }
+    }
+
+    #[test]
+    fn test_unbiased_rand() {
+        // Not many checks we can do, even rand with a seed isn't 100% idempotent depending on the machine that runs it.
+
+        let max_in = 30;
+
+        (0..100).for_each(|_| assert!(get_unbiased_rand(max_in) <= max_in));
+    }
+
+    #[test]
+    fn test_update_and_read_timestamp_roundtrip() -> Result<(), Box<dyn error::Error>> {
+        let spool_dir = "/tmp/anacron-rs-test-ts-roundtrip";
+        let ident = "roundtrip-job";
+        let file_path = format!("{spool_dir}/{ident}");
+
+        drop(fs::remove_file(&file_path));
+        drop(fs::create_dir_all(spool_dir));
+
+        let fd = open_timestamp_file(spool_dir, Rc::from(ident))?;
+        let before = read_timestamp_file(fd.as_fd())?;
+        assert_eq!(before, TsBuf::Empty, "Newly created spool file should be empty");
+
+        update_timestamp_file(fd, Rc::from(ident), 2025, 3, 15)?;
+
+        let fd2 = open_timestamp_file(spool_dir, Rc::from(ident))?;
+        let after = read_timestamp_file(fd2.as_fd())?;
+
+        let expected: Result<[u8; 8], _> = b"20250315".as_slice().try_into();
+        if let Ok(expected_buf) = expected {
+            assert_eq!(after, TsBuf::Buf(expected_buf));
+        }
+
+        drop(fs::remove_file(file_path));
+
+        Ok(())
     }
 }

@@ -598,7 +598,6 @@ mod tests {
             assert_eq!(tab2.jobs.len(), 3);
 
             assert!(!complained);
-
             if let Some(first_job) = tab2.jobs.first()
                 && let Ok(vars) = get_environment_variables_slice(&env_vars, first_job.env_variables_stop_at)
             {
@@ -641,5 +640,82 @@ mod tests {
         ] {
             assert_eq!(job_match(job_arg, identifier), result);
         }
+    }
+
+    #[test]
+    fn test_get_environment_variables_slice_out_of_bounds() {
+        let env_vars: EnvVars = vec![String::from("SHELL=/bin/sh")].into_boxed_slice();
+
+        let result = get_environment_variables_slice(&env_vars, 5);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_get_environment_variables_slice_valid() {
+        let env_vars: EnvVars = vec![
+            String::from("SHELL=/bin/sh"),
+            String::from("PATH=/usr/bin"),
+            String::from("HOME=/root"),
+        ]
+        .into_boxed_slice();
+
+        let empty_slice = get_environment_variables_slice(&env_vars, 0);
+        assert!(empty_slice.is_ok());
+        assert!(empty_slice.is_ok_and(<[String]>::is_empty));
+
+        let partial_slice = get_environment_variables_slice(&env_vars, 2);
+        assert!(partial_slice.is_ok_and(|slice| slice.len() == 2));
+
+        let full_slice = get_environment_variables_slice(&env_vars, 3);
+        assert!(full_slice.is_ok_and(|slice| slice.len() == 3));
+    }
+
+    #[test]
+    fn test_parse_env_var_mailto() {
+        let mut tab = Anacrontab {
+            jobs: Vec::new(),
+            max_random_delay: None,
+            preferred_hour: None,
+            start_hours: None,
+            start_hours_end: None,
+        };
+        // MAILTO is recognized but does not modify any tab fields
+        assert!(parse_env_var("MAILTO=", &mut tab));
+        assert!(parse_env_var("MAILTO=user@example.com", &mut tab));
+        assert_eq!(tab.max_random_delay, None);
+    }
+
+    #[test]
+    fn test_parse_env_var_unknown_key() {
+        let mut tab = Anacrontab {
+            jobs: Vec::new(),
+            max_random_delay: None,
+            preferred_hour: None,
+            start_hours: None,
+            start_hours_end: None,
+        };
+        // Unknown keys are accepted as env vars without changing tab fields
+        assert!(parse_env_var("SHELL=/bin/sh", &mut tab));
+        assert_eq!(tab.max_random_delay, None);
+        assert_eq!(tab.preferred_hour, None);
+
+        assert!(parse_env_var("LOGNAME=root", &mut tab));
+        assert!(parse_env_var("MY_CUSTOM_VAR=some_value", &mut tab));
+    }
+
+    #[test]
+    fn test_period_try_from() {
+        assert_eq!(Period::try_from("@daily").ok(), Some(Period::Daily));
+        assert_eq!(Period::try_from("@weekly").ok(), Some(Period::Weekly));
+        assert_eq!(Period::try_from("@monthly").ok(), Some(Period::Monthly));
+        assert_eq!(Period::try_from("@yearly").ok(), Some(Period::Yearly));
+        assert_eq!(Period::try_from("@annually").ok(), Some(Period::Yearly));
+        // backwards-compat misspelling
+        assert_eq!(Period::try_from("@annualy").ok(), Some(Period::Yearly));
+        assert_eq!(Period::try_from("7").ok(), Some(Period::Days(7)));
+        assert_eq!(Period::try_from("0").ok(), Some(Period::Days(0)));
+        assert!(Period::try_from("MAX").is_err());
+        assert!(Period::try_from("-1").is_err());
+        assert!(Period::try_from("@unknown").is_err());
     }
 }

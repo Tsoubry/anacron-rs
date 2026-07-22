@@ -168,6 +168,57 @@ mod tests {
     }
 
     #[test]
+    fn test_day_num_invalid_inputs() {
+        // Year 0 is invalid
+        assert_eq!(day_num(0, 1, 1), -1);
+        // Month 0 is invalid
+        assert_eq!(day_num(2024, 0, 1), -1);
+        // Month > 12 is invalid
+        assert_eq!(day_num(2024, 13, 1), -1);
+        // Day 0 is invalid
+        assert_eq!(day_num(2024, 1, 0), -1);
+        // Feb 29 in non-leap year is invalid
+        assert_eq!(day_num(2023, 2, 29), -1);
+        // Feb 30 in leap year is invalid
+        assert_eq!(day_num(2024, 2, 30), -1);
+        // Day exceeding month length
+        assert_eq!(day_num(2024, 4, 31), -1); // April has 30 days
+        assert_eq!(day_num(2024, 11, 31), -1); // November has 30 days
+    }
+
+    #[test]
+    fn test_day_num_month_boundaries() {
+        // Jan 31 is valid, Jan 32 is not
+        assert!(day_num(2024, 1, 31) > 0);
+        assert_eq!(day_num(2024, 1, 32), -1);
+        // Feb 29 in leap year 2024 is valid
+        assert!(day_num(2024, 2, 29) > 0);
+        // Feb 28 in non-leap year is valid
+        assert!(day_num(2023, 2, 28) > 0);
+        // Dec 31 is valid, Dec 32 is not
+        assert!(day_num(2024, 12, 31) > 0);
+        assert_eq!(day_num(2024, 12, 32), -1);
+    }
+
+    #[test]
+    fn test_day_num_sequential_days() {
+        // Consecutive days within a month differ by exactly 1
+        let day1 = day_num(2024, 1, 1);
+        let day2 = day_num(2024, 1, 2);
+        assert_eq!(day2 - day1, 1);
+
+        // Jan 31 -> Feb 1 is also 1 day apart
+        let jan31 = day_num(2024, 1, 31);
+        let feb1 = day_num(2024, 2, 1);
+        assert_eq!(feb1 - jan31, 1);
+
+        // Feb 29 -> Mar 1 (leap year) is 1 day apart
+        let feb29 = day_num(2024, 2, 29);
+        let mar1 = day_num(2024, 3, 1);
+        assert_eq!(mar1 - feb29, 1);
+    }
+
+    #[test]
     fn test_record_start_date() {
         let start = Start::record();
         let time_now = SystemTime::now();
