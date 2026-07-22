@@ -206,7 +206,11 @@ pub fn get_unbiased_rand(max_in: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::{error, fs, io, os::fd::AsFd as _, path::{Path, PathBuf}};
+    use std::{
+        error, fs, io,
+        os::fd::AsFd as _,
+        path::{Path, PathBuf},
+    };
 
     use super::*;
 

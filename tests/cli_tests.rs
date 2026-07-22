@@ -4,7 +4,10 @@
 //! correct exit codes and output for various flag combinations.
 
 // Integration test binaries share the workspace dependencies but don't use them all.
-#![allow(unused_crate_dependencies, reason = "Integration test crate does not use all library dependencies.")]
+#![allow(
+    unused_crate_dependencies,
+    reason = "Integration test crate does not use all library dependencies."
+)]
 // `.expect()` is the correct idiom for test-setup failures that must abort the test.
 #![allow(clippy::expect_used, reason = "Test setup failures must abort the test immediately.")]
 
@@ -70,7 +73,12 @@ fn cli_long_option_not_supported() {
 #[test]
 fn cli_multiple_flags_with_help_exits_successfully() {
     // -h causes quick exit regardless of other flags
-    let output = binary().arg("-s").arg("-f").arg("-h").output().expect("Failed to execute binary");
+    let output = binary()
+        .arg("-s")
+        .arg("-f")
+        .arg("-h")
+        .output()
+        .expect("Failed to execute binary");
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stdout).contains("Usage:"));
 }
@@ -110,7 +118,10 @@ fn cli_test_mode_failingtab_succeeds() {
         .output()
         .expect("Failed to execute binary");
 
-    assert!(output.status.success(), "failingtab has valid syntax and should pass -T");
+    assert!(
+        output.status.success(),
+        "failingtab has valid syntax and should pass -T"
+    );
 }
 
 #[test]
@@ -127,7 +138,10 @@ fn cli_test_mode_invalid_env_vars_fail() {
         .expect("Failed to execute binary");
 
     // testtab contains RANDOM_DELAY=NA and PREFERRED_HOUR=NA which are invalid values
-    assert!(!output.status.success(), "testtab with invalid env var values should fail -T");
+    assert!(
+        !output.status.success(),
+        "testtab with invalid env var values should fail -T"
+    );
 }
 
 #[test]
@@ -143,7 +157,10 @@ fn cli_test_mode_invalid_period_fails() {
         .output()
         .expect("Failed to execute binary");
 
-    assert!(!output.status.success(), "wrongtab with invalid period keyword should fail -T");
+    assert!(
+        !output.status.success(),
+        "wrongtab with invalid period keyword should fail -T"
+    );
 }
 
 #[test]
@@ -175,5 +192,8 @@ fn cli_test_mode_valid_tabfile_succeeds() {
         .output()
         .expect("Failed to execute binary");
 
-    assert!(output.status.success(), "anacrontab2 has valid syntax and should pass -T");
+    assert!(
+        output.status.success(),
+        "anacrontab2 has valid syntax and should pass -T"
+    );
 }
