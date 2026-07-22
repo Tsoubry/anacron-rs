@@ -553,4 +553,40 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_time_till_positive_for_future() {
+        let now_secs = get_current_seconds();
+        let start = Start {
+            seconds: now_secs,
+            day: 1,
+            year: 2025,
+            month: 1,
+            day_of_month: 1,
+        };
+        // delay=5 minutes -> job_time is 300 seconds in the future
+        let result = time_till(&start, 5, false, "test-job");
+        assert!(result > 0, "Expected positive wait time for future job");
+        assert!(result <= 300, "Expected at most 300 seconds wait");
+    }
+
+    #[test]
+    fn test_time_till_returns_zero_for_past() {
+        // Using epoch time as seconds means job_time is far in the past
+        let start = Start {
+            seconds: 0,
+            day: 0,
+            year: 1970,
+            month: 1,
+            day_of_month: 1,
+        };
+        assert_eq!(time_till(&start, 0, false, "test-job"), 0);
+    }
+
+    #[test]
+    fn test_time_till_returns_zero_when_now() {
+        let start = Start::record();
+        assert_eq!(time_till(&start, 10, true, "test-job"), 0);
+        assert_eq!(time_till(&start, 0, true, "test-job"), 0);
+    }
 }

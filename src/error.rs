@@ -118,3 +118,39 @@ impl From<ProcessResult<()>> for AppResult {
         Self(value)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use super::*;
+
+    #[test]
+    fn test_arg_error_display() {
+        let err = CriticalError::Arg(Rc::from("--verbose"));
+        let msg = err.to_string();
+        assert!(msg.contains("--verbose"));
+        assert!(msg.contains("invalid option"));
+    }
+
+    #[test]
+    fn test_arg_parse_error_display() {
+        let err = CriticalError::ArgParse;
+        assert!(err.to_string().contains("argument parsing"));
+    }
+
+    #[test]
+    fn test_failed_tests_error_display() {
+        let err = CriticalError::FailedTests;
+        assert!(err.to_string().contains("Testing failed"));
+    }
+
+    #[test]
+    fn test_tab_file_error_display() {
+        let path = "/etc/anacrontab";
+        let err = CriticalError::TabFile(Rc::from(path));
+        let msg = err.to_string();
+        assert!(msg.contains(path));
+        assert!(msg.contains("can't read from file"));
+    }
+}
