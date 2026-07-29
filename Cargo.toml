@@ -14,7 +14,7 @@ version = "1.0.0"
 argv = "0.1.13"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 getargs = "0.5.0"
-libc = "0.2.186"
+libc = "0.2.189"
 log = { version = "0.4.33", features = [
     "max_level_debug",
     "release_max_level_info",
