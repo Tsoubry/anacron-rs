@@ -1,9 +1,8 @@
 # Anacron RS
 
-This project is a Rust rewrite of Anacron. For the original Anacron project, see <https://github.com/cronie-crond/cronie/tree/master/anacron>.
+This project is a Rust rewrite of [Anacron](https://github.com/cronie-crond/cronie/tree/master/anacron>).
 
-More info on the usage of Anacron can be found at <https://www.man7.org/linux/man-pages/man8/anacron.8.html>
-or on Youtube at <https://www.youtube.com/watch?v=IIoF_ELr4jA>.
+For more info on the usage check out the [manpages](https://www.man7.org/linux/man-pages/man8/anacron.8.html).
 
 Anacron-rs is backwards compatible with the original Anacron with some important caveats.
 
@@ -12,4 +11,5 @@ Anacron-rs is backwards compatible with the original Anacron with some important
 - Error messages alongside exit codes emitted in the logs can be different to better explain what went wrong.
 Sometimes warnings are used instead.
 If the original anacron would've returned a non-zero exit code, then anacron-rs will do the same.
-- In no-daemon mode, logs are also outputted to stdout/stderr (in addition to the syslog), similar to the behavior of `NO_MAIL_OUTPUT=true`.
+- In no-daemon mode, logs are outputted to stdout/stderr (in addition to the syslog),
+similar to the behavior of `NO_MAIL_OUTPUT=true`.
