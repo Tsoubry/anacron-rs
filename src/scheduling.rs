@@ -13,7 +13,6 @@ use std::{
     },
 };
 
-use chrono::{DateTime, Local, MappedLocalTime, TimeZone as _, Timelike as _};
 use log::{debug, info};
 use nix::{
     sys::{
@@ -22,6 +21,7 @@ use nix::{
     },
     unistd::{ForkResult, Pid, alarm, chdir, execv, fork},
 };
+use time::{OffsetDateTime, UtcOffset};
 
 use crate::{
     cli::CliArgs,
@@ -119,7 +119,7 @@ pub fn consider_job(
 
         if let Some(pref_hour) = preferred_hour
             && !cli_args.now
-            && ts.hour() != pref_hour
+            && u32::from(ts.hour()) != pref_hour
         {
             debug!(
                 "The job's {} preferred hour {} was missed, skipping the job.",
@@ -131,7 +131,7 @@ pub fn consider_job(
 
         if let (Some(start_hours_defined), Some(end_hours_defined)) = (start_hours, start_hours_end)
             && !cli_args.now
-            && (ts.hour() < start_hours_defined || ts.hour() >= end_hours_defined)
+            && (u32::from(ts.hour()) < start_hours_defined || u32::from(ts.hour()) >= end_hours_defined)
         {
             debug!(
                 "The job `{}` falls out of the {:02}:00-{:02}:00 hours range, skipping.",
@@ -510,12 +510,10 @@ fn run_command(command: &str) -> ProcessResult<()> {
     Err(CriticalError::Command(Rc::from(command)))
 }
 
-fn parse_timestamp(seconds: i64) -> ProcessResult<DateTime<Local>> {
-    match Local.timestamp_opt(seconds, 0) {
-        MappedLocalTime::Single(ts) => Ok(ts),
-        MappedLocalTime::None => Err(CriticalError::TimestampParse(seconds)),
-        MappedLocalTime::Ambiguous(_, _) => unreachable!(),
-    }
+fn parse_timestamp(seconds: i64) -> ProcessResult<OffsetDateTime> {
+    let utc = OffsetDateTime::from_unix_timestamp(seconds).map_err(|_| CriticalError::TimestampParse(seconds))?;
+    let offset = UtcOffset::local_offset_at(utc).unwrap_or(UtcOffset::UTC);
+    Ok(utc.to_offset(offset))
 }
 
 #[cfg(test)]

@@ -3,8 +3,8 @@
     reason = "ops are always bounded depending on the context"
 )]
 
-use chrono::{DateTime, Datelike as _, Local};
 use log::info;
+use time::{OffsetDateTime, UtcOffset};
 
 use crate::cli::PROGRAM_NAME_UPPER;
 
@@ -39,10 +39,14 @@ impl Start {
     // This is the official start of anacron and is the date that will be set in the spool file
     // after running (NOT the date of when the job finished). The same behavior as the original Anacron.
     pub fn record() -> Start {
-        let start_dt: DateTime<Local> = Local::now();
-        let seconds = start_dt.timestamp();
+        let start_dt = now_local();
+        let seconds = start_dt.unix_timestamp();
 
-        let (year, month, day_of_month) = (start_dt.year(), start_dt.month(), start_dt.day());
+        let (year, month, day_of_month) = (
+            start_dt.year(),
+            u32::from(u8::from(start_dt.month())),
+            u32::from(start_dt.day()),
+        );
 
         let day = day_num(year, month.cast_signed(), day_of_month.cast_signed());
 
@@ -59,6 +63,14 @@ impl Start {
 
 fn leap(year: i32) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+// Returns the current time, adjusted to the system's local UTC offset.
+// Falls back to UTC if the local offset can't be determined.
+fn now_local() -> OffsetDateTime {
+    let now_utc = OffsetDateTime::now_utc();
+    let offset = UtcOffset::local_offset_at(now_utc).unwrap_or(UtcOffset::UTC);
+    now_utc.to_offset(offset)
 }
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
@@ -91,9 +103,9 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
 pub fn days_last_month() -> i32 {
-    let now = Local::now();
+    let now = now_local();
     let year = now.year();
-    let month = now.month().cast_signed();
+    let month = i32::from(u8::from(now.month()));
 
     match month {
         1 => DAYS_IN_MONTH[11],
@@ -104,9 +116,9 @@ pub fn days_last_month() -> i32 {
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
 pub fn days_this_month() -> i32 {
-    let now = Local::now();
+    let now = now_local();
     let year = now.year();
-    let month = now.month().cast_signed();
+    let month = i32::from(u8::from(now.month()));
 
     match month {
         2 => DAYS_IN_MONTH[1] + i32::from(leap(year)),
@@ -115,22 +127,21 @@ pub fn days_this_month() -> i32 {
 }
 
 pub fn days_last_year() -> i32 {
-    let now = Local::now();
+    let now = now_local();
     let year = now.year();
 
     if leap(year - 1) { 366 } else { 365 }
 }
 
 pub fn days_this_year() -> i32 {
-    let now = Local::now();
+    let now = now_local();
     let year = now.year();
 
     if leap(year) { 366 } else { 365 }
 }
 
 pub fn get_current_seconds() -> i64 {
-    let now: DateTime<Local> = Local::now();
-    now.timestamp()
+    OffsetDateTime::now_utc().unix_timestamp()
 }
 
 #[cfg(test)]
