@@ -14,7 +14,7 @@ version = "1.0.0"
 argv = "0.1.13"
 getargs = "0.5.0"
 libc = "0.2.189"
-log = { version = "0.4.33", features = [
+log = { version = "0.4.34", features = [
     "max_level_debug",
     "release_max_level_info",
     "std",
@@ -26,7 +26,7 @@ nix = { version = "0.31.3", default-features = false, features = [
     "user",
 ] }
 syslog = "7.0"
-time = { version = "0.3.51", default-features = false, features = ["local-offset"] }
+time = { version = "0.3.55", default-features = false, features = ["local-offset"] }
 
 [profile.dev]
 panic = "unwind"
