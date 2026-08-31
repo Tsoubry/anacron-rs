@@ -68,15 +68,15 @@ When running in no_daemon mode the functionality is the same as having set NO_MA
 Setting this variable is no longer necessary.
 - Binary sizes are different
   - Original: 34kb, uses glibc a lot which is dynamically linked.
-  - Anacron-rs release: ~430kb, it only uses limited functionality from glibc.
+  - Anacron-rs release: ~390kb, it only uses limited functionality from glibc.
   Most of the binary is the Rust std lib, which has many extra safety guarantees.
-  - Minified Anacron-rs: ~190kb, this requires nightly rust and some special features.
-  - Anacron-rs as static binary using the musl target: ~530kb.
+  - Minified Anacron-rs: ~145kb, this requires nightly rust and some special features.
+  - Anacron-rs as static binary using the musl target: ~485kb.
 - Idle memory usage: depends a lot on the metrics and OS/kernel version used.
 On Ubuntu, the memory used by Anacron-rs was quite a bit lower than the original version.
 - Code size:
   - Anacron: ~ 2100 lines
-  - Anacron-rs: ~ 1600 lines
+  - Anacron-rs: ~ 1700 lines
 - Logger setup vs the original Anacron is slightly different:
   - explain() is an info! in Rust
   - complain() is not an error message but a warn! in Rust
