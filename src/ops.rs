@@ -35,6 +35,10 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
     Path::new(spooldir).join(ident)
 }
 
+fn path_to_rc_str(path: &Path) -> Rc<str> {
+    path.to_str().map(Rc::<str>::from).unwrap_or_default()
+}
+
 pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<OwnedFd> {
     let path = build_path(spooldir, &Rc::clone(&ident));
 
@@ -49,16 +53,13 @@ pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<Owne
 
     let fd = OwnedFd::from(file);
 
-    let _ = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)).map_err(|error| {
-        CriticalError::TsFileCloseOnExec(path.to_str().map(Rc::<str>::from).unwrap_or_default(), error)
-    })?;
+    let _ = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC))
+        .map_err(|error| CriticalError::TsFileCloseOnExec(path_to_rc_str(&path), error))?;
 
-    fchown(&fd, Some(getuid()), Some(getgid()))
-        .map_err(|_| CriticalError::TsFileChown(path.to_str().map(Rc::<str>::from).unwrap_or_default()))?;
+    fchown(&fd, Some(getuid()), Some(getgid())).map_err(|_| CriticalError::TsFileChown(path_to_rc_str(&path)))?;
 
-    set_permissions(&path, Permissions::from_mode(0o600)).map_err(|error| {
-        CriticalError::TsFilePermissions(path.to_str().map(Rc::<str>::from).unwrap_or_default(), error)
-    })?;
+    set_permissions(&path, Permissions::from_mode(0o600))
+        .map_err(|error| CriticalError::TsFilePermissions(path_to_rc_str(&path), error))?;
 
     Ok(fd)
 }
