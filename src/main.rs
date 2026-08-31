@@ -2,6 +2,7 @@ mod cli;
 mod error;
 mod gregor;
 mod logging;
+mod mail;
 mod ops;
 mod scheduling;
 mod tabfile;
@@ -77,21 +78,22 @@ fn run() -> ProcessResult<()> {
     set_signal_handling()?;
 
     let mut running_jobs: usize = 0;
+    let mut running_mailers: usize = 0;
 
     for job in &jobs {
         let till_secs = time_till(&start, job.delay, arguments.now, &job.identifier);
-        if xsleep(till_secs, &jobs, &mut running_jobs, &start)? {
+        if xsleep(till_secs, &jobs, &mut running_jobs, &mut running_mailers, &start)? {
             return Ok(());
         }
 
-        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, &start)? {
+        if arguments.serialize && wait_jobs(&jobs, &mut running_jobs, &mut running_mailers, &start)? {
             return Ok(());
         }
 
         launch_job(job, &env_vars, &mut running_jobs)?;
     }
 
-    wait_children(&jobs, &mut running_jobs, &start)?;
+    wait_children(&jobs, &mut running_jobs, &mut running_mailers, &start)?;
 
     info!("Normal exit ({njobs} job{} run)", if njobs == 1 { "" } else { "s" });
 

@@ -4,9 +4,10 @@ use log::{debug, warn};
 use nix::unistd::Pid;
 
 use crate::{
-    cli::{CliArgs, PROGRAM_NAME_UPPER},
+    cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::Start,
+    mail::MailOutput,
     ops::get_unbiased_rand,
     scheduling::consider_job,
 };
@@ -45,6 +46,8 @@ pub struct Job {
     pub env_variables_stop_at: usize,
     pub file_descriptor: Cell<Option<OwnedFd>>,
     pub identifier: Rc<str>,
+    pub mail_output: Cell<Option<MailOutput>>,
+    pub mailer_pid: Cell<Option<Pid>>,
     pub period: Period,
     pub pid: Cell<Option<Pid>>,
     pub tab_line: usize,
@@ -141,9 +144,6 @@ fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
                     return false;
                 }
             }
-            "MAILTO" => {
-                warn!("No mailing support in {PROGRAM_NAME_UPPER}, not mailing output");
-            }
             _ => (),
         }
 
@@ -196,6 +196,8 @@ fn parse_job(
                 tab_line,
                 env_variables_stop_at,
                 file_descriptor: Cell::new(None),
+                mail_output: Cell::new(None),
+                mailer_pid: Cell::new(None),
             });
         }
     }
@@ -389,6 +391,8 @@ mod tests {
                     tab_line: 2,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 },
                 Job {
                     period: Period::Daily,
@@ -400,6 +404,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 },
                 Job {
                     period: Period::Daily,
@@ -411,6 +417,8 @@ mod tests {
                     tab_line: 1,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 },
                 Job {
                     period: Period::Weekly,
@@ -422,6 +430,8 @@ mod tests {
                     tab_line: 3,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 },
                 Job {
                     period: Period::Monthly,
@@ -433,6 +443,8 @@ mod tests {
                     tab_line: 4,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 },
             ],
         };
@@ -459,6 +471,8 @@ mod tests {
                 tab_line: 5,
                 env_variables_stop_at: 0,
                 file_descriptor: Cell::new(None),
+                mail_output: Cell::new(None),
+                mailer_pid: Cell::new(None),
             },
             Job {
                 period: Period::Daily,
@@ -470,6 +484,8 @@ mod tests {
                 tab_line: 0,
                 env_variables_stop_at: 0,
                 file_descriptor: Cell::new(None),
+                mail_output: Cell::new(None),
+                mailer_pid: Cell::new(None),
             },
         ];
 
@@ -501,6 +517,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 }),
             ),
             (
@@ -515,6 +533,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -542,6 +562,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 }),
             ),
             (
@@ -556,6 +578,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 }),
             ),
             ("MAX	5	cron.daily	run-parts --report /etc/cron.daily", None),
@@ -571,6 +595,8 @@ mod tests {
                     tab_line: 0,
                     env_variables_stop_at: 0,
                     file_descriptor: Cell::new(None),
+                    mail_output: Cell::new(None),
+                    mailer_pid: Cell::new(None),
                 }),
             ),
         ];

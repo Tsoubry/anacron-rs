@@ -13,7 +13,7 @@ use std::{
     },
 };
 
-use log::{debug, info};
+use log::{debug, info, warn};
 use nix::{
     sys::{
         signal::{SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, sigaction, sigprocmask},
@@ -27,7 +27,8 @@ use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
     gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
-    logging::set_log_in_background,
+    logging::{set_log_in_background, unset_log_in_background},
+    mail::{self, SENDMAIL},
     ops::{TsBuf, lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
 };
@@ -270,13 +271,19 @@ fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags:
     Ok(())
 }
 
-pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
+pub fn wait_jobs(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<Exit> {
     while *running_jobs > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, start)?;
+            tend_children(job_array, running_jobs, running_mailers, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, running_mailers, start)?
+        {
             return Ok(true);
         }
     }
@@ -284,11 +291,16 @@ pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> 
     Ok(false)
 }
 
-pub fn wait_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
-    while *running_jobs > 0 {
+pub fn wait_children(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<()> {
+    while *running_jobs > 0 || *running_mailers > 0 {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, start)?;
+            tend_children(job_array, running_jobs, running_mailers, start)?;
         }
         if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
@@ -298,15 +310,26 @@ pub fn wait_children(job_array: &[Job], running_jobs: &mut usize, start: &Start)
     Ok(())
 }
 
-fn orderly_termination(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
+fn orderly_termination(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<Exit> {
     debug!("Received SIGUSR1");
     GOT_SIGUSR1.store(false, Ordering::Relaxed);
-    wait_children(job_array, running_jobs, start)?;
+    wait_children(job_array, running_jobs, running_mailers, start)?;
     debug!("Exited");
     Ok(true)
 }
 
-pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
+pub fn xsleep(
+    secs: u32,
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<Exit> {
     if secs == 0 {
         return Ok(false);
     }
@@ -314,9 +337,10 @@ pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &St
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
         if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
-            tend_children(job_array, running_jobs, start)?;
+            tend_children(job_array, running_jobs, running_mailers, start)?;
         }
-        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
+        if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, running_mailers, start)?
+        {
             return Ok(true);
         }
     }
@@ -362,7 +386,13 @@ fn signal_to_exitcode(signal: Signal) -> i32 {
         .unwrap_or(SIGNAL_EXIT_CODE_START)
 }
 
-fn tend_job(job: &Job, status: i32, running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
+fn tend_job(
+    job: &Job,
+    status: i32,
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<()> {
     let fd = job
         .file_descriptor
         .take()
@@ -375,27 +405,75 @@ fn tend_job(job: &Job, status: i32, running_jobs: &mut usize, start: &Start) -> 
         start.day_of_month,
     )?;
 
+    let job_mail = job.mail_output.take();
+    let mail_output = if let Some(output) = &job_mail {
+        mail::file_size(&output.output_fd)? > output.header_size
+    } else {
+        false
+    };
+    let mail_suffix = if mail_output { " (produced output)" } else { "" };
+
     match status {
-        0 => info!("Job `{}` terminated", job.identifier),
-        _ if status >= SIGNAL_EXIT_CODE_START => info!("Job `{}` terminated due to signal {}", job.identifier, status),
-        _ if status > 0 => info!("Job `{}` terminated (exit status: {})", job.identifier, status),
-        _ => info!("Job `{}` terminated abnormally", job.identifier),
+        0 => info!("Job `{}` terminated{mail_suffix}", job.identifier),
+        _ if status >= SIGNAL_EXIT_CODE_START => {
+            info!(
+                "Job `{}` terminated due to signal {}{mail_suffix}",
+                job.identifier, status
+            );
+        }
+        _ if status > 0 => info!(
+            "Job `{}` terminated (exit status: {}){mail_suffix}",
+            job.identifier, status
+        ),
+        _ => info!("Job `{}` terminated abnormally{mail_suffix}", job.identifier),
     }
 
     job.pid.set(None);
 
     *running_jobs = running_jobs.saturating_sub(1);
 
+    if mail_output && let Some(output) = job_mail {
+        mail::launch_mailer(job, output, running_mailers)?;
+    }
+
     Ok(())
 }
 
-fn tend_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
+fn tend_mailer(job: &Job, status: i32, running_mailers: &mut usize) {
+    match status {
+        0 => (),
+        _ if status >= SIGNAL_EXIT_CODE_START => warn!(
+            "Tried to mail output of job `{}', but mailer process ({SENDMAIL}) got signal {}",
+            job.identifier,
+            status.saturating_sub(SIGNAL_EXIT_CODE_START)
+        ),
+        _ => warn!(
+            "Tried to mail output of job `{}', but mailer process ({SENDMAIL}) exited with status {status}",
+            job.identifier
+        ),
+    }
+
+    job.mailer_pid.set(None);
+    *running_mailers = running_mailers.saturating_sub(1);
+}
+
+fn tend_children(
+    job_array: &[Job],
+    running_jobs: &mut usize,
+    running_mailers: &mut usize,
+    start: &Start,
+) -> ProcessResult<()> {
     // Handles SIGCHLD and cleans up zombie processes
     for job in job_array {
+        if let Some(pid) = job.mailer_pid.get()
+            && let Some(status) = xwait(pid)?
+        {
+            tend_mailer(job, status, running_mailers);
+        }
         if let Some(pid) = job.pid.get()
             && let Some(status) = xwait(pid)?
         {
-            tend_job(job, status, running_jobs, start)?;
+            tend_job(job, status, running_jobs, running_mailers, start)?;
         }
     }
 
@@ -439,12 +517,17 @@ pub fn launch_job(job: &Job, env_vars: &EnvVars, running_jobs: &mut usize) -> Pr
     // This could be done with execve in run_job but then the place where it can fail is not here.
     setup_env(job, env_vars)?;
 
+    // Prepare the job's mail-output capture (temp file + header) before forking, so both the
+    // parent (to inspect it once the job exits) and the child (to redirect its stdout/stderr
+    // into it) can use it.
+    job.mail_output.set(mail::prepare_job_mail(job)?);
+
     // SAFETY: forking in order to start the job in another process.
     // This is fine since no weird other things are happening and this is single-threaded.
     unsafe {
         match fork().map_err(|_| CriticalError::Fork)? {
             ForkResult::Child => {
-                run_job(&job.command)?;
+                run_job(job)?;
                 return Ok(());
             }
             ForkResult::Parent { child } => {
@@ -475,16 +558,30 @@ pub fn reset_sigproc() -> ProcessResult<()> {
     Ok(())
 }
 
-fn run_job(command: &str) -> ProcessResult<()> {
+// Restore the signal mask that was in effect when anacron started, used both by job children and
+// by the mailer child that `mail::launch_mailer` forks off.
+pub(crate) fn reset_old_sigmask() -> ProcessResult<()> {
+    sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)
+}
+
+fn run_job(job: &Job) -> ProcessResult<()> {
+    // Mirrors cronie's run_job(): `in_background` is always set first (see `launch_job`'s fork),
+    // then redirected to the job's mail buffer if mailing is enabled, so any error from this
+    // point on is captured there too, instead of only going to syslog.
+    set_log_in_background();
+
+    if let Some(mail) = job.mail_output.take() {
+        mail::redirect_job_output(mail)?;
+        unset_log_in_background();
+    }
+
     if chdir("/").is_err() {
         return Err(CriticalError::NavigateRoot);
     }
 
-    sigprocmask(SigmaskHow::SIG_SETMASK, OLD_SIGMASK.get(), None).map_err(|_| CriticalError::SigProcMask)?;
+    reset_old_sigmask()?;
 
-    set_log_in_background();
-
-    run_command(command)?;
+    run_command(&job.command)?;
 
     Ok(())
 }

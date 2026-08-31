@@ -17,12 +17,17 @@ pub enum CriticalError {
     Arg(Rc<str>),
     ArgParse,
     Command(Rc<str>),
+    Dup2,
     EnvVarGet,
     ExeclRun,
     FailedTests,
     Fcntl,
     Fork,
     GetFileDescriptor(Rc<str>),
+    Lseek,
+    MailAddress,
+    MailHeaderWrite,
+    MailTempFile(Rc<str>),
     NavigateRoot,
     SetEnv,
     SigAction,
@@ -37,6 +42,7 @@ pub enum CriticalError {
     TsFilePermissions(Rc<str>, io::Error),
     TsFileRead(Rc<str>, io::Error),
     TsFileUpdate(Rc<str>),
+    Username,
     WaitPid(Errno),
 }
 
@@ -51,6 +57,7 @@ impl fmt::Display for CriticalError {
             }
             Self::ArgParse => write!(f, "argument parsing error"),
             Self::Command(cmd) => write!(f, "invalid command: {cmd}"),
+            Self::Dup2 => write!(f, "dup2() error"),
             Self::EnvVarGet => write!(
                 f,
                 "An error occurred when trying to get environment variable. This should never happen!"
@@ -63,6 +70,10 @@ impl fmt::Display for CriticalError {
                 f,
                 "Can't get file descriptor for job: `{ident}`. This should never happen!"
             ),
+            Self::Lseek => write!(f, "lseek() error"),
+            Self::MailAddress => write!(f, "Invalid mail address (contains a null byte)"),
+            Self::MailHeaderWrite => write!(f, "Can't write mail header to temporary file"),
+            Self::MailTempFile(reason) => write!(f, "Can't set up temporary file for mail output: {reason}"),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
             Self::SigAction => write!(f, "sigaction error"),
@@ -82,6 +93,7 @@ impl fmt::Display for CriticalError {
             Self::TsFilePermissions(path, err) => write!(f, "Can't chmod timestamp file {path}: {err}"),
             Self::TsFileRead(ident, err) => write!(f, "Error reading timestamp file {ident}: {err}"),
             Self::TsFileUpdate(ident) => write!(f, "Can't write timestamp file for job `{ident}`"),
+            Self::Username => write!(f, "Can't determine current username (getpwuid error)"),
             Self::WaitPid(errno) => write!(f, "waitpid() error: {errno}"),
         }?;
 

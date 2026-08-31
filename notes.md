@@ -63,9 +63,6 @@ Bugfix at commit `14a0110dd3e2b0bc191f23a1f4eff8d085af47f7`.
 
 ## Differences with the Original Anacron
 
-- No sendmail functionality, I think it's an old, dated construct that no one uses anymore.
-When running in no_daemon mode the functionality is the same as having set NO_MAIL_OUTPUT=true.
-Setting this variable is no longer necessary.
 - Binary sizes are different
   - Original: 34kb, uses glibc a lot which is dynamically linked.
   - Anacron-rs release: ~390kb, it only uses limited functionality from glibc.

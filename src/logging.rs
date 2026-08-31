@@ -109,6 +109,13 @@ pub fn set_log_in_background() {
     IN_BACKGROUND.store(true, Ordering::Relaxed);
 }
 
+// Mirrors the original anacron resetting `in_background` to 0 right after redirecting a job's
+// stdout/stderr to its mail buffer, so that any subsequent error is also written to that buffer
+// (and thus mailed to the user) instead of only going to syslog.
+pub fn unset_log_in_background() {
+    IN_BACKGROUND.store(false, Ordering::Relaxed);
+}
+
 pub fn set_quiet_log() {
     QUIET_LOG.store(true, Ordering::Relaxed);
 }
