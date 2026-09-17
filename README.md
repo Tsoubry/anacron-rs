@@ -1,6 +1,6 @@
 # Anacron RS
 
-This project is a Rust rewrite of [Anacron](https://github.com/cronie-crond/cronie/tree/master/anacron>).
+This project is a Rust rewrite of [Anacron](https://github.com/cronie-crond/cronie/tree/master/anacron).
 
 For more info on the usage check out the [manpages](https://www.man7.org/linux/man-pages/man8/anacron.8.html).
 
