@@ -135,14 +135,12 @@ mod tests {
 
     #[test]
     fn test_arg_parse_error_display() {
-        let err = CriticalError::ArgParse;
-        assert!(err.to_string().contains("argument parsing"));
+        assert!(CriticalError::ArgParse.to_string().contains("argument parsing"));
     }
 
     #[test]
     fn test_failed_tests_error_display() {
-        let err = CriticalError::FailedTests;
-        assert!(err.to_string().contains("Testing failed"));
+        assert!(CriticalError::FailedTests.to_string().contains("Testing failed"));
     }
 
     #[test]
