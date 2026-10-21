@@ -173,8 +173,7 @@ mod tests {
     #[test]
     fn test_function_panics() {
         for function in [days_last_month, days_this_month, days_last_year, days_this_year] {
-            let result = panic::catch_unwind(function);
-            assert!(result.is_ok());
+            assert!(panic::catch_unwind(function).is_ok());
         }
     }
 

@@ -615,21 +615,17 @@ mod tests {
 
     #[test]
     fn test_wrong_anacrontab() {
-        let job_args: Option<&[&str]> = None;
-
-        let wrongtab = parse_anacrontab("tests/wrongtab", job_args);
+        let wrongtab = parse_anacrontab("tests/wrongtab", None);
         assert!(wrongtab.is_ok());
 
         if let Ok((tab3, _, complained)) = wrongtab {
             assert!(complained);
-            assert!(tab3.jobs.is_empty());
+            assert_eq!(tab3.jobs, [] as [Job; 0]);
         }
     }
 
     #[test]
     fn test_job_match() {
-        let identifier = "cron.daily";
-
         for (job_arg, result) in [
             ("cron*", true),
             ("*.daily", true),
@@ -638,7 +634,7 @@ mod tests {
             ("", false),
             ("cron.weekly", false),
         ] {
-            assert_eq!(job_match(job_arg, identifier), result);
+            assert_eq!(job_match(job_arg, "cron.daily"), result);
         }
     }
 
