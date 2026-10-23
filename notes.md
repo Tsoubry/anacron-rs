@@ -47,6 +47,7 @@ Explain more
 However due to how exec functions work they never return in case of successful execution.
 So Rust never even reaches that error.
 Extremely weird. Makes it very hard/impossible to do correct and consistent error handling.
+See [more about Rust's never type](https://lwn.net/Articles/1091015/).
 
 ### Signal Handling
 
