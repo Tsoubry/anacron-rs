@@ -6,7 +6,10 @@
 use log::info;
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::cli::PROGRAM_NAME_UPPER;
+use crate::{
+    cli::PROGRAM_NAME_UPPER,
+    error::{CriticalError, ProcessResult},
+};
 
 const DAYS_IN_MONTH: [i32; 12] = [
     31, // Jan
@@ -38,8 +41,8 @@ pub struct Start {
 impl Start {
     // This is the official start of anacron and is the date that will be set in the spool file
     // after running (NOT the date of when the job finished). The same behavior as the original Anacron.
-    pub fn record() -> Start {
-        let start_dt = now_local();
+    pub fn record() -> ProcessResult<Start> {
+        let start_dt = local_datetime(OffsetDateTime::now_utc())?;
         let seconds = start_dt.unix_timestamp();
 
         let (year, month, day_of_month) = (
@@ -51,13 +54,13 @@ impl Start {
         let day = day_num(year, month.cast_signed(), day_of_month.cast_signed());
 
         info!("{PROGRAM_NAME_UPPER} started on {year:04}-{month:02}-{day_of_month:02}");
-        Start {
+        Ok(Start {
             seconds,
             day,
             year,
             month,
             day_of_month,
-        }
+        })
     }
 }
 
@@ -65,12 +68,48 @@ fn leap(year: i32) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
-// Returns the current time, adjusted to the system's local UTC offset.
-// Falls back to UTC if the local offset can't be determined.
-fn now_local() -> OffsetDateTime {
-    let now_utc = OffsetDateTime::now_utc();
-    let offset = UtcOffset::local_offset_at(now_utc).unwrap_or(UtcOffset::UTC);
-    now_utc.to_offset(offset)
+pub fn local_datetime(utc: OffsetDateTime) -> ProcessResult<OffsetDateTime> {
+    let seconds = utc.unix_timestamp();
+    let offset = local_offset(utc).ok_or(CriticalError::LocalOffset(seconds))?;
+    Ok(utc.to_offset(offset))
+}
+
+// 32-bit GNU and older 32-bit musl ABIs expose a 32-bit time_t to the time crate.
+// Call their time64 entry point directly rather than narrowing the timestamp.
+#[cfg(all(
+    target_os = "linux",
+    target_pointer_width = "32",
+    any(target_env = "gnu", target_env = "musl"),
+    not(target_arch = "riscv32")
+))]
+fn local_offset(utc: OffsetDateTime) -> Option<UtcOffset> {
+    use std::mem::MaybeUninit;
+
+    unsafe extern "C" {
+        fn __localtime64_r(time: *const i64, result: *mut libc::tm) -> *mut libc::tm;
+    }
+
+    let seconds = utc.unix_timestamp();
+    let mut uninit_tm = MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: The pointers are valid, tm is initialized on success, and the
+    // single-threaded scheduler cannot concurrently modify the environment.
+    let result = unsafe { __localtime64_r(&raw const seconds, uninit_tm.as_mut_ptr()) };
+    if result.is_null() {
+        return None;
+    }
+    // SAFETY: A non-null return indicates that tm was initialized.
+    let tm = unsafe { uninit_tm.assume_init() };
+    UtcOffset::from_whole_seconds(tm.tm_gmtoff).ok()
+}
+
+#[cfg(not(all(
+    target_os = "linux",
+    target_pointer_width = "32",
+    any(target_env = "gnu", target_env = "musl"),
+    not(target_arch = "riscv32")
+)))]
+fn local_offset(utc: OffsetDateTime) -> Option<UtcOffset> {
+    UtcOffset::local_offset_at(utc).ok()
 }
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
@@ -102,41 +141,27 @@ pub fn day_num(year: i32, month: i32, day: i32) -> i32 {
 }
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
-pub fn days_last_month() -> i32 {
-    let now = now_local();
-    let year = now.year();
-    let month = i32::from(u8::from(now.month()));
-
+pub fn days_last_month(year: i32, month: u32) -> i32 {
     match month {
         1 => DAYS_IN_MONTH[11],
         3 => DAYS_IN_MONTH[1] + i32::from(leap(year)),
-        _ => DAYS_IN_MONTH[(month - 2).cast_unsigned() as usize],
+        _ => DAYS_IN_MONTH[(month - 2) as usize],
     }
 }
 
 #[allow(clippy::indexing_slicing, reason = "Month is always bounded between 1 and 12")]
-pub fn days_this_month() -> i32 {
-    let now = now_local();
-    let year = now.year();
-    let month = i32::from(u8::from(now.month()));
-
+pub fn days_this_month(year: i32, month: u32) -> i32 {
     match month {
         2 => DAYS_IN_MONTH[1] + i32::from(leap(year)),
-        _ => DAYS_IN_MONTH[(month - 1).cast_unsigned() as usize],
+        _ => DAYS_IN_MONTH[(month - 1) as usize],
     }
 }
 
-pub fn days_last_year() -> i32 {
-    let now = now_local();
-    let year = now.year();
-
+pub fn days_last_year(year: i32) -> i32 {
     if leap(year - 1) { 366 } else { 365 }
 }
 
-pub fn days_this_year() -> i32 {
-    let now = now_local();
-    let year = now.year();
-
+pub fn days_this_year(year: i32) -> i32 {
     if leap(year) { 366 } else { 365 }
 }
 
@@ -146,10 +171,7 @@ pub fn get_current_seconds() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        panic,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
 
@@ -171,10 +193,11 @@ mod tests {
     }
 
     #[test]
-    fn test_function_panics() {
-        for function in [days_last_month, days_this_month, days_last_year, days_this_year] {
-            assert!(panic::catch_unwind(function).is_ok());
-        }
+    fn test_future_month_and_year_lengths() {
+        assert_eq!(days_last_month(2040, 3), 29);
+        assert_eq!(days_this_month(2040, 2), 29);
+        assert_eq!(days_last_year(2041), 366);
+        assert_eq!(days_this_year(2100), 365);
     }
 
     #[test]
@@ -229,12 +252,13 @@ mod tests {
     }
 
     #[test]
-    fn test_record_start_date() {
-        let start = Start::record();
+    fn test_record_start_date() -> ProcessResult<()> {
+        let start = Start::record()?;
         let time_now = SystemTime::now();
 
         let time_now_secs = time_now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         assert!(start.seconds.cast_unsigned() == time_now_secs || start.seconds.cast_unsigned() == time_now_secs + 1);
+        Ok(())
     }
 }

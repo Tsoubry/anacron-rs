@@ -21,12 +21,15 @@ use nix::{
     },
     unistd::{ForkResult, Pid, alarm, chdir, execv, fork},
 };
-use time::{OffsetDateTime, UtcOffset};
+use time::OffsetDateTime;
 
 use crate::{
     cli::CliArgs,
     error::{CriticalError, ProcessResult},
-    gregor::{Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds},
+    gregor::{
+        Start, day_num, days_last_month, days_last_year, days_this_month, days_this_year, get_current_seconds,
+        local_datetime,
+    },
     logging::set_log_in_background,
     ops::{TsBuf, lock_file, open_timestamp_file, read_timestamp_file, update_timestamp_file},
     tabfile::{EnvVars, Job, Period, get_environment_variables_slice},
@@ -87,12 +90,12 @@ pub fn consider_job(
 
             match job.period {
                 Period::Monthly => {
-                    period = days_last_month();
-                    bypass = days_this_month();
+                    period = days_last_month(start.year, start.month);
+                    bypass = days_this_month(start.year, start.month);
                 }
                 Period::Yearly => {
-                    period = days_last_year();
-                    bypass = days_this_year();
+                    period = days_last_year(start.year);
+                    bypass = days_this_year(start.year);
                 }
                 Period::Daily => {
                     period = 1;
@@ -329,9 +332,10 @@ pub fn time_till(start: &Start, delay: u32, now: bool, job_ident: &str) -> u32 {
     if now {
         return 0;
     }
+    time_till_at(start, delay, job_ident, get_current_seconds())
+}
 
-    let time_now = get_current_seconds();
-
+fn time_till_at(start: &Start, delay: u32, job_ident: &str, time_now: i64) -> u32 {
     let job_time = start.seconds.saturating_add(i64::from(delay).saturating_mul(60));
 
     if job_time < time_now {
@@ -512,12 +516,13 @@ fn run_command(command: &str) -> ProcessResult<()> {
 
 fn parse_timestamp(seconds: i64) -> ProcessResult<OffsetDateTime> {
     let utc = OffsetDateTime::from_unix_timestamp(seconds).map_err(|_| CriticalError::TimestampParse(seconds))?;
-    let offset = UtcOffset::local_offset_at(utc).unwrap_or(UtcOffset::UTC);
-    Ok(utc.to_offset(offset))
+    local_datetime(utc)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::{cell::Cell, error::Error, fs, process::Command};
+
     use super::*;
 
     #[test]
@@ -582,9 +587,154 @@ mod tests {
     }
 
     #[test]
-    fn test_time_till_returns_zero_when_now() {
-        let start = Start::record();
+    fn test_time_till_returns_zero_when_now() -> ProcessResult<()> {
+        let start = Start::record()?;
         assert_eq!(time_till(&start, 10, true, "test-job"), 0);
         assert_eq!(time_till(&start, 0, true, "test-job"), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn test_wait_crosses_2038_boundary() {
+        let start = Start {
+            seconds: 2_147_483_640,
+            day: day_num(2038, 1, 19),
+            year: 2038,
+            month: 1,
+            day_of_month: 19,
+        };
+        assert_eq!(time_till_at(&start, 1, "test", 2_147_483_647), 53);
+        assert_eq!(time_till_at(&start, 1, "test", 2_147_483_648), 52);
+        assert_eq!(time_till_at(&start, 1, "test", 2_147_483_700), 0);
+    }
+
+    #[test]
+    fn test_y2038_local_schedule() -> Result<(), Box<dyn Error>> {
+        const CHILD: &str = "ANACRON_Y2038_TEST_CHILD";
+        if env::var_os(CHILD).is_none() {
+            let executable = env::current_exe()?;
+            let mut command = if let Some(runner) = env::var_os("ANACRON_TEST_RUNNER") {
+                let mut command = Command::new(runner);
+                let _ = command.arg(executable);
+                command
+            } else {
+                Command::new(executable)
+            };
+            let output = command
+                .arg("--exact")
+                .arg("scheduling::tests::test_y2038_local_schedule")
+                .env(CHILD, "1")
+                .env("TZ", "EST5EDT,M3.2.0/2,M11.1.0/2")
+                .output()?;
+            assert!(
+                output.status.success(),
+                "child test failed: {}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return Ok(());
+        }
+
+        assert_future_local_times()?;
+
+        let spool = env::temp_dir().join(format!("anacron-y2038-{}", process::id()));
+        fs::create_dir(&spool)?;
+        let spooldir = spool.to_str().ok_or("spool directory is not UTF-8")?;
+        let ident: Rc<str> = Rc::from("job");
+        let cli = CliArgs {
+            spooldir,
+            ..CliArgs::default()
+        };
+        let start = Start {
+            seconds: 2_147_483_580,
+            day: day_num(2038, 1, 18),
+            year: 2038,
+            month: 1,
+            day_of_month: 18,
+        };
+        let mut job = Job {
+            arg_num: 0,
+            command: String::new(),
+            delay: 2,
+            env_variables_stop_at: 0,
+            file_descriptor: Cell::new(None),
+            identifier: Rc::clone(&ident),
+            period: Period::Days(1),
+            pid: Cell::new(None),
+            tab_line: 0,
+        };
+        let initial_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(initial_fd, Rc::clone(&ident), 2038, 1, 17)?;
+
+        assert!(consider_job(&job, &cli, &start, Some(3), None, None)?.is_none());
+        let due_fd = consider_job(&job, &cli, &start, Some(22), Some(22), Some(23))?
+            .ok_or("job should be due in the local hour after the boundary")?;
+        update_timestamp_file(due_fd, Rc::clone(&ident), start.year, start.month, start.day_of_month)?;
+        assert_eq!(fs::read(spool.join("job"))?, b"20380118\n");
+        assert!(consider_job(&job, &cli, &start, None, None, None)?.is_none());
+
+        let leap_start = Start {
+            seconds: 2_214_190_800,
+            day: day_num(2040, 3, 1),
+            year: 2040,
+            month: 3,
+            day_of_month: 1,
+        };
+        let leap_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(leap_fd, Rc::clone(&ident), 2040, 2, 29)?;
+        job.period = Period::Days(2);
+        assert!(consider_job(&job, &cli, &leap_start, None, None, None)?.is_none());
+        let pre_leap_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(pre_leap_fd, Rc::clone(&ident), 2040, 2, 28)?;
+        assert!(consider_job(&job, &cli, &leap_start, None, None, None)?.is_some());
+
+        job.period = Period::Monthly;
+        let recent_month_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(recent_month_fd, Rc::clone(&ident), 2040, 2, 2)?;
+        assert!(consider_job(&job, &cli, &leap_start, None, None, None)?.is_none());
+        let previous_month_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(previous_month_fd, Rc::clone(&ident), 2040, 2, 1)?;
+        assert!(consider_job(&job, &cli, &leap_start, None, None, None)?.is_some());
+
+        job.period = Period::Yearly;
+        let next_year = Start {
+            seconds: 2_240_629_200,
+            day: day_num(2041, 1, 1),
+            year: 2041,
+            month: 1,
+            day_of_month: 1,
+        };
+        let recent_year_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(recent_year_fd, Rc::clone(&ident), 2040, 1, 3)?;
+        assert!(consider_job(&job, &cli, &next_year, None, None, None)?.is_none());
+        let previous_year_fd = open_timestamp_file(spooldir, Rc::clone(&ident))?;
+        update_timestamp_file(previous_year_fd, Rc::clone(&ident), 2040, 1, 1)?;
+        assert!(consider_job(&job, &cli, &next_year, None, None, None)?.is_some());
+        fs::remove_file(spool.join("job"))?;
+        fs::remove_dir(spool)?;
+        Ok(())
+    }
+
+    fn assert_future_local_times() -> ProcessResult<()> {
+        for (seconds, expected) in [
+            (2_147_483_647, (2038, 1, 18, 22, 14, 7)),
+            (2_147_483_648, (2038, 1, 18, 22, 14, 8)),
+            (2_215_061_999, (2040, 3, 11, 1, 59, 59)),
+            (2_215_062_000, (2040, 3, 11, 3, 0, 0)),
+        ] {
+            let dt = parse_timestamp(seconds)?;
+            assert_eq!(
+                (
+                    dt.year(),
+                    u8::from(dt.month()),
+                    dt.day(),
+                    dt.hour(),
+                    dt.minute(),
+                    dt.second()
+                ),
+                expected
+            );
+        }
+        Ok(())
     }
 }

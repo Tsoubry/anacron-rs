@@ -23,6 +23,7 @@ pub enum CriticalError {
     Fcntl,
     Fork,
     GetFileDescriptor(Rc<str>),
+    LocalOffset(i64),
     NavigateRoot,
     SetEnv,
     SigAction,
@@ -63,6 +64,7 @@ impl fmt::Display for CriticalError {
                 f,
                 "Can't get file descriptor for job: `{ident}`. This should never happen!"
             ),
+            Self::LocalOffset(seconds) => write!(f, "Can't determine the local UTC offset for timestamp {seconds}"),
             Self::NavigateRoot => write!(f, "Can't navigate to '/'!"),
             Self::SetEnv => write!(f, "Can't set the environment"),
             Self::SigAction => write!(f, "sigaction error"),

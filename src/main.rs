@@ -49,7 +49,7 @@ fn run() -> ProcessResult<()> {
     init_logger();
     set_primary_pid();
 
-    let start = Start::record();
+    let start = Start::record()?;
 
     ensure_utf8_locale();
 
