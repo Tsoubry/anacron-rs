@@ -273,7 +273,7 @@ fn setup_sig_handler(signum: Signal, handler: SigHandler, sigset: SigSet, flags:
 pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<Exit> {
     while *running_jobs > 0 {
         wait_signal()?;
-        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
+        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, start)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
@@ -287,10 +287,10 @@ pub fn wait_jobs(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> 
 pub fn wait_children(job_array: &[Job], running_jobs: &mut usize, start: &Start) -> ProcessResult<()> {
     while *running_jobs > 0 {
         wait_signal()?;
-        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
+        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, start)?;
         }
-        if let Ok(true) = GOT_SIGUSR1.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
+        if GOT_SIGUSR1.swap(false, Ordering::Relaxed) {
             debug!("Received SIGUSR1");
         }
     }
@@ -313,7 +313,7 @@ pub fn xsleep(secs: u32, job_array: &[Job], running_jobs: &mut usize, start: &St
     let _ = alarm::set(secs);
     while !GOT_SIGALRM.load(Ordering::Relaxed) {
         wait_signal()?;
-        if let Ok(true) = GOT_SIGCHLD.compare_exchange(true, false, Ordering::Acquire, Ordering::Relaxed) {
+        if GOT_SIGCHLD.swap(false, Ordering::Relaxed) {
             tend_children(job_array, running_jobs, start)?;
         }
         if GOT_SIGUSR1.load(Ordering::Relaxed) && orderly_termination(job_array, running_jobs, start)? {
