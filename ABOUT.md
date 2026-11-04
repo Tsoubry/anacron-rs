@@ -60,7 +60,7 @@ user-owned tab and spool directory or on systems without systemd.
   offset; truncating the file did not reset it. The next write therefore
   produced an invalid timestamp, causing jobs to run again. The
   [fix](https://github.com/Tsoubry/anacron-rs/commit/14a0110dd3e2b0bc191f23a1f4eff8d085af47f7)
-  [rewinds before writing](src/ops.rs#L111). This was difficult to reproduce
+  [rewinds before writing](src/ops.rs#L124). This was difficult to reproduce
   in local tests, and GitHub Copilot helped identify it.
 - **Safety beyond the type system:** Rust prevents many classes of bugs, but
   not every logic or system-level mistake. This
@@ -81,6 +81,11 @@ debug in non-release builds and info in release builds. The
 [runtime filter](src/logging.rs#L14) also selects debug or info based on
 debug assertions.
 
+The scheduler itself is single-threaded; jobs run in child processes rather
+than worker threads. Logging is not offloaded to a separate thread by the `log`
+crate: it calls the registered logger synchronously, and this implementation
+sends to syslog and writes foreground output directly.
+
 In [error.rs](src/error.rs#L13), `CriticalError` and `ProcessResult<T>`
 provide project-specific error handling. At the application boundary,
 `ProcessResult<()>` is [converted to `AppResult`](src/error.rs#L116), whose
@@ -100,12 +105,13 @@ by default, rather than this custom reporting behavior.
 - **Error handling:** Explicit results and descriptive errors make failures
   easier to follow, but deciding where to return an error, exit, or panic
   requires care in a system tool.
-- **Ownership and state:** References are useful until lifetimes become
-  unwieldy; `Rc` makes shared error and job identifiers easier to manage.
-  [`Cell`](src/tabfile.rs#L41) allows job state such as the PID and file
-  descriptor to change through a shared reference. `OnceLock` can model
-  initialize-once state, but accessing it before initialization or trying to
-  initialize it twice can still cause failures.
+- **Ownership and state:** To avoid unnecessary lifetime complexity, `Rc` is
+  useful for shared values such as the strings in
+  [`CriticalError`](src/error.rs#L16). Retrofitting a file descriptor field
+  into `Job` used [`Cell<Option<OwnedFd>>`](src/tabfile.rs#L41) for interior
+  mutability, so scheduling can set it through a shared reference.
+  `OnceLock` can model initialize-once state, but accessing it before
+  initialization or trying to initialize it twice can still cause failures.
 - **Iteration:** Starting with a simple working translation and refactoring it
   made it easier to learn which abstractions were actually needed.
 
@@ -124,6 +130,10 @@ by default, rather than this custom reporting behavior.
   memory usage was lower than the original's; these are not universal results.
 - A rough earlier count was around 2,100 lines of C versus 1,700 lines of
   Rust. Counts vary with revisions and what is included.
+- Original Anacron uses libc's obstack collection, which is unavailable when
+  compiling for musl. Cronie carries a copy of the obstack code as a workaround;
+  this Rust port uses other collections and avoids that issue when building
+  with the musl target.
 - The project can be built for musl with
   `--target x86_64-unknown-linux-musl`, with the target and required tooling
   installed.
