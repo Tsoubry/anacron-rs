@@ -11,7 +11,7 @@ including the original source submodule:
 git clone --recurse-submodules https://git.tutorrio.com/tanguy.soubry/anacron-rs
 ```
 
-- You can click through links from the `presentation.md` file when following the presentation.
+- You can click through links from the `ABOUT.md` file when following the presentation.
   That file is not currently included in this repository.
 - Installing Rust will help you explore and experiment with the code.
 - The original C code can also be found under [cronie/anacron](cronie/anacron).
@@ -59,13 +59,15 @@ user-owned tab and spool directory or on systems without systemd.
 - **A tricky timestamp bug:** Reading a timestamp advanced the shared file
   offset; truncating the file did not reset it. The next write therefore
   produced an invalid timestamp, causing jobs to run again. The
-  [fix](https://github.com/Tsoubry/anacron-rs/commit/14a0110dd3e2b0bc191f23a1f4eff8d085af47f7)
-  [rewinds before writing](src/ops.rs#L124). This was difficult to reproduce
+  [fix rewinds before writing](src/ops.rs#L124). This was difficult to reproduce
   in local tests, and GitHub Copilot helped identify it.
 - **Safety beyond the type system:** Rust prevents many classes of bugs, but
   not every logic or system-level mistake. This
   [article on bugs Rust won't catch](https://corrode.dev/blog/bugs-rust-wont-catch/)
   is a useful checklist.
+- Internally, parsing of the anacrontab file happens in a completely different way
+  from the original. Rust logic from std is mostly used instead of a regex. Rust has
+  a regex crate but it bloats the binary and I wanted to implement it myself.
 
 ## Logging and Error Handling
 
@@ -136,7 +138,7 @@ by default, rather than this custom reporting behavior.
   with the musl target.
 - The project can be built for musl with
   `--target x86_64-unknown-linux-musl`, with the target and required tooling
-  installed.
+  installed. There is also support for FreeBSD.
 
 ### Bugs in the Original Anacron I Found
 
