@@ -197,3 +197,97 @@ fn cli_test_mode_valid_tabfile_succeeds() {
         "anacrontab2 has valid syntax and should pass -T"
     );
 }
+
+// ── Tab file validation and scheduling regressions ────────────────────────────
+
+fn write_tab(name: &str, content: &str) -> PathBuf {
+    let path = PathBuf::from(format!("/tmp/anacron-rs-integ-{name}.tab"));
+    fs::write(&path, content).expect("Failed to write tab file");
+    path
+}
+
+fn test_mode_succeeds(name: &str, content: &str) -> bool {
+    let spool = TempSpool::new(name);
+    let tab = write_tab(name, content);
+    let status = binary()
+        .args(["-T", "-t"])
+        .arg(&tab)
+        .arg("-S")
+        .arg(spool.as_ref())
+        .output()
+        .expect("Failed to execute binary")
+        .status;
+    drop(fs::remove_file(tab));
+    status.success()
+}
+
+#[test]
+fn cli_test_mode_start_hours_range_is_bounded() {
+    assert!(test_mode_succeeds(
+        "hours-ok",
+        "START_HOURS_RANGE=0-24\n1\t0\tjob\ttrue\n"
+    ));
+    assert!(!test_mode_succeeds(
+        "hours-bad1",
+        "START_HOURS_RANGE=30-40\n1\t0\tjob\ttrue\n"
+    ));
+    assert!(!test_mode_succeeds("hours-bad2", "START_HOURS_RANGE=2147483648-0\n"));
+    assert!(!test_mode_succeeds("hours-bad3", "START_HOURS_RANGE=6-4294967302\n"));
+}
+
+#[test]
+fn cli_test_mode_large_random_delay() {
+    assert!(test_mode_succeeds("delay-max", "RANDOM_DELAY=2147483647\n"));
+    assert!(!test_mode_succeeds("delay-over", "RANDOM_DELAY=2147483648\n"));
+}
+
+#[test]
+fn cli_test_mode_similar_variable_names_are_plain_assignments() {
+    assert!(test_mode_succeeds(
+        "env-prefix",
+        "RANDOM_DELAY_MAX=30m\nSTART_HOURS_RANGE_OLD=30-40\nPREFERRED_HOURS=99\n1\t0\tjob\ttrue\n"
+    ));
+}
+
+#[test]
+fn cli_test_mode_misspelled_period_macros_fail() {
+    assert!(test_mode_succeeds("macro-ok", "@monthly\t0\tjob\ttrue\n"));
+    assert!(!test_mode_succeeds("macro-bad1", "@monthlyXYZ\t0\tjob\ttrue\n"));
+    assert!(!test_mode_succeeds("macro-bad2", "@bogus\t0\tjob\ttouch /tmp/x=1\n"));
+}
+
+#[test]
+fn preferred_hour_applies_to_job_without_timestamp() {
+    let spool = TempSpool::new("pref-hour-no-ts");
+    let hour: u32 = String::from_utf8_lossy(
+        &Command::new("date")
+            .arg("+%H")
+            .output()
+            .expect("Failed to run date")
+            .stdout,
+    )
+    .trim()
+    .parse()
+    .expect("Failed to parse hour");
+    let marker = spool.as_ref().join("ran");
+    let tab = write_tab(
+        "pref-hour-no-ts",
+        &format!(
+            "PREFERRED_HOUR={}\n1\t0\tjob\ttouch {}\n",
+            (hour + 12) % 24,
+            marker.display()
+        ),
+    );
+
+    let output = binary()
+        .args(["-d", "-t"])
+        .arg(&tab)
+        .arg("-S")
+        .arg(spool.as_ref())
+        .output()
+        .expect("Failed to execute binary");
+    drop(fs::remove_file(tab));
+
+    assert!(output.status.success());
+    assert!(!marker.exists(), "Job ran outside its preferred hour");
+}
