@@ -112,7 +112,10 @@ pub fn consider_job(
                 return Ok(None);
             }
         }
+    }
 
+    // Preferred hour and hours range don't depend on a previous timestamp, so they also apply to new or malformed jobs.
+    if !cli_args.update_only && !cli_args.force {
         let jobtime = start.seconds.saturating_add(i64::from(job.delay).saturating_mul(60));
 
         let ts = parse_timestamp(jobtime)?;
