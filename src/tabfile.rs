@@ -11,6 +11,8 @@ use crate::{
     scheduling::consider_job,
 };
 
+const MAX_HOUR: u32 = 24;
+
 #[derive(Debug, PartialEq)]
 pub enum Period {
     Daily,
@@ -104,6 +106,7 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
     if let Some(start) = splitted.next().and_then(|str| str.parse().ok())
         && let Some(end) = splitted.next().and_then(|str| str.parse().ok())
         && end > start
+        && end <= MAX_HOUR
     {
         return Some((start, end));
     }
@@ -112,14 +115,16 @@ fn parse_start_hours(line: &str) -> Option<(u32, u32)> {
 }
 
 fn parse_env_var(line: &str, tab: &mut Anacrontab) -> bool {
-    let mut split_env_var = line.split('=');
-
-    if let Some(key) = split_env_var.next()
-        && let Some(value) = split_env_var.next()
+    if let Some((raw_key, value)) = line.split_once('=')
+        && !raw_key.trim().is_empty()
+        && !raw_key.trim().contains(char::is_whitespace)
     {
-        match key {
+        match raw_key.trim() {
             "RANDOM_DELAY" => {
-                if let Ok(parsed) = value.parse() {
+                // Larger values can't be used by the random number generator.
+                if let Ok(parsed) = value.parse::<u32>()
+                    && i32::try_from(parsed).is_ok()
+                {
                     tab.max_random_delay = Some(parsed);
                 } else {
                     return false;
@@ -337,6 +342,11 @@ mod tests {
         assert_eq!(parse_start_hours("6-14"), Some((6, 14)));
         assert_eq!(parse_start_hours("14-6"), None);
         assert_eq!(parse_start_hours("abc"), None);
+        assert_eq!(parse_start_hours("0-24"), Some((0, 24)));
+        assert_eq!(parse_start_hours("30-40"), None);
+        assert_eq!(parse_start_hours("6-25"), None);
+        assert_eq!(parse_start_hours("2147483648-0"), None);
+        assert_eq!(parse_start_hours("6-4294967302"), None);
     }
 
     #[test]
@@ -361,6 +371,39 @@ mod tests {
 
         assert!(!parse_env_var("PREFERRED_HOUR=24", &mut tab));
         assert!(!parse_env_var("START_HOURS_RANGE=14-6", &mut tab));
+        assert!(!parse_env_var("START_HOURS_RANGE=30-40", &mut tab));
+        assert!(!parse_env_var("RANDOM_DELAY=2147483648", &mut tab));
+        assert_eq!(tab.max_random_delay, Some(30));
+        assert!(parse_env_var("RANDOM_DELAY=2147483647", &mut tab));
+    }
+
+    #[test]
+    fn test_parse_env_var_exact_names() {
+        let mut tab = Anacrontab {
+            jobs: Vec::new(),
+            max_random_delay: None,
+            preferred_hour: None,
+            start_hours: None,
+            start_hours_end: None,
+        };
+
+        assert!(parse_env_var("RANDOM_DELAY_MAX=30m", &mut tab));
+        assert!(parse_env_var("START_HOURS_RANGE_OLD=30-40", &mut tab));
+        assert!(parse_env_var("PREFERRED_HOURS=5", &mut tab));
+        assert_eq!(tab.max_random_delay, None);
+        assert_eq!(tab.start_hours, None);
+        assert_eq!(tab.preferred_hour, None);
+
+        // A job line with an unknown macro must not be mistaken for an assignment.
+        assert!(!parse_env_var("@bogus 0 job touch x=1", &mut tab));
+    }
+
+    #[test]
+    fn test_period_parse() {
+        assert_eq!(Period::try_from("@monthly").ok(), Some(Period::Monthly));
+        assert!(Period::try_from("@monthlyXYZ").is_err());
+        assert!(Period::try_from("@daily_").is_err());
+        assert!(Period::try_from("@bogus").is_err());
     }
 
     #[test]
