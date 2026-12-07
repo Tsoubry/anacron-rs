@@ -37,25 +37,34 @@ plain timestamp files make last-run dates easy to inspect, job delays spread
 out work, and `-s` runs jobs sequentially. It can also be invoked with a
 user-owned tab and spool directory or on systems without systemd.
 
+## Running Anacron
+
+- See options with `./target/release/anacron-rs -h`
+- Typically runs via Crond for the root user with tab under /etc/anacrontab
+- Can also be triggered by Systemd
+- As normal user, run with e.g. `./target/release/anacron-rs -d -q -s -t <tabfile> -S <spoolfile>`
+
 ## Interesting Points in the Code
 
-- **Sorting jobs:** [tabfile.rs](src/tabfile.rs#L95) uses Rust's
-  `sort_unstable_by` and a [custom ordering](src/tabfile.rs#L264) rather than
+- **Control flow:** [main.rs](src/main.rs#L29) main flow of the program to parse
+  arguments, the tabfile and run over the jobs to launch them.
+- **Sorting jobs:** [tabfile.rs](src/tabfile.rs#L99) uses Rust's
+  `sort_unstable_by` and a [custom ordering](src/tabfile.rs#L269) rather than
   calling C's `qsort` through an unsafe interface.
-- **File descriptors and locks:** [ops.rs](src/ops.rs#L40) opens timestamp
+- **File descriptors and locks:** [ops.rs](src/ops.rs#L54) opens timestamp
   files with restrictive permissions and close-on-exec. `OwnedFd` manages
-  ownership and closing, while [fcntl locks](src/ops.rs#L73) prevent another
+  ownership and closing, while [fcntl locks](src/ops.rs#L82) prevent another
   Anacron process from running the same job. Owning a descriptor alone does
   not make file access secure; the permissions and locking matter too.
-- **Forking and execution:** [main.rs](src/main.rs#L40) optionally daemonizes
-  the process. [scheduling.rs](src/scheduling.rs#L437) forks for each job and
-  [runs it through `/bin/sh`](src/scheduling.rs#L496). A successful `execv`
+- **Forking and execution:** [main.rs](src/main.rs#L44) optionally daemonizes
+  the process. [scheduling.rs](src/scheduling.rs#L448) forks for each job and
+  [runs it through `/bin/sh`](src/scheduling.rs#L499). A successful `execv`
   replaces the child process and never returns; its result can only represent
   an execution error. The parent later observes the command's exit status.
   See also [the never type](https://lwn.net/Articles/1091015/).
-- **Signals:** [scheduling.rs](src/scheduling.rs#L197) installs handlers for
+- **Signals:** [scheduling.rs](src/scheduling.rs#L200) installs handlers for
   alarms, child status changes, and orderly termination. The parent
-  [reaps finished children](src/scheduling.rs#L392) and updates their timestamps.
+  [reaps finished children](src/scheduling.rs#L395) and updates their timestamps.
 - **A tricky timestamp bug:** Reading a timestamp advanced the shared file
   offset; truncating the file did not reset it. The next write therefore
   produced an invalid timestamp, causing jobs to run again. The
@@ -80,7 +89,7 @@ code can use the usual log macros.
 
 The [log crate features](Cargo.toml#L17) set compile-time maximum levels:
 debug in non-release builds and info in release builds. The
-[runtime filter](src/logging.rs#L14) also selects debug or info based on
+[runtime filter](src/logging.rs#L16) also selects debug or info based on
 debug assertions.
 
 The scheduler itself is single-threaded; jobs run in child processes rather
@@ -142,8 +151,7 @@ by default, rather than this custom reporting behavior.
 
 ### Bugs in the Original Anacron I Found
 
-- In the checked-in [original parser](cronie/anacron/readtab.c#L336),
-  `PREFERRED_HOUR` values that fail the numeric match are not rejected by
+- In the original parser, `PREFERRED_HOUR` values that fail the numeric match are not rejected by
   that branch, and `24` is accepted even though hours normally range from 0
   to 23. The [Rust parser](src/tabfile.rs#L136) rejects both cases.
 - An earlier note suspected that the original random seed overflowed because
