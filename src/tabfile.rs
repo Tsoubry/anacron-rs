@@ -1,4 +1,4 @@
-use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc};
+use std::{cell::Cell, cmp::Ordering, fs::read_to_string, iter, os::fd::OwnedFd, rc::Rc, str::FromStr};
 
 use log::{debug, warn};
 use nix::unistd::Pid;
@@ -24,16 +24,16 @@ pub enum Period {
 
 pub struct PeriodParseError;
 
-impl TryFrom<&str> for Period {
-    type Error = PeriodParseError;
+impl FromStr for Period {
+    type Err = PeriodParseError;
 
-    fn try_from(str: &str) -> Result<Self, Self::Error> {
-        match str {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
             "@daily" => Ok(Period::Daily),
             "@weekly" => Ok(Period::Weekly),
             "@monthly" => Ok(Period::Monthly),
             "@yearly" | "@annually" | "@annualy" => Ok(Period::Yearly), // include backwards compat misspelling
-            _ => str.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
+            _ => value.parse::<u32>().map(Period::Days).map_err(|_| PeriodParseError),
         }
     }
 }
@@ -171,7 +171,7 @@ fn parse_job(
         && let Some(delay_raw) = split_job.next()
         && let Some(id_raw) = split_job.next()
         && let Some(command) = split_job.next()
-        && let Ok(period) = Period::try_from(period_raw)
+        && let Ok(period) = Period::from_str(period_raw)
     {
         let full_command = iter::once(command).chain(split_job).collect::<Box<[_]>>().join(" ");
 
@@ -400,10 +400,10 @@ mod tests {
 
     #[test]
     fn test_period_parse() {
-        assert_eq!(Period::try_from("@monthly").ok(), Some(Period::Monthly));
-        assert!(Period::try_from("@monthlyXYZ").is_err());
-        assert!(Period::try_from("@daily_").is_err());
-        assert!(Period::try_from("@bogus").is_err());
+        assert_eq!(Period::from_str("@monthly").ok(), Some(Period::Monthly));
+        assert!(Period::from_str("@monthlyXYZ").is_err());
+        assert!(Period::from_str("@daily_").is_err());
+        assert!(Period::from_str("@bogus").is_err());
     }
 
     #[test]
@@ -744,17 +744,17 @@ mod tests {
 
     #[test]
     fn test_period_try_from() {
-        assert_eq!(Period::try_from("@daily").ok(), Some(Period::Daily));
-        assert_eq!(Period::try_from("@weekly").ok(), Some(Period::Weekly));
-        assert_eq!(Period::try_from("@monthly").ok(), Some(Period::Monthly));
-        assert_eq!(Period::try_from("@yearly").ok(), Some(Period::Yearly));
-        assert_eq!(Period::try_from("@annually").ok(), Some(Period::Yearly));
+        assert_eq!(Period::from_str("@daily").ok(), Some(Period::Daily));
+        assert_eq!(Period::from_str("@weekly").ok(), Some(Period::Weekly));
+        assert_eq!(Period::from_str("@monthly").ok(), Some(Period::Monthly));
+        assert_eq!(Period::from_str("@yearly").ok(), Some(Period::Yearly));
+        assert_eq!(Period::from_str("@annually").ok(), Some(Period::Yearly));
         // backwards-compat misspelling
-        assert_eq!(Period::try_from("@annualy").ok(), Some(Period::Yearly));
-        assert_eq!(Period::try_from("7").ok(), Some(Period::Days(7)));
-        assert_eq!(Period::try_from("0").ok(), Some(Period::Days(0)));
-        assert!(Period::try_from("MAX").is_err());
-        assert!(Period::try_from("-1").is_err());
-        assert!(Period::try_from("@unknown").is_err());
+        assert_eq!(Period::from_str("@annualy").ok(), Some(Period::Yearly));
+        assert_eq!(Period::from_str("7").ok(), Some(Period::Days(7)));
+        assert_eq!(Period::from_str("0").ok(), Some(Period::Days(0)));
+        assert!(Period::from_str("MAX").is_err());
+        assert!(Period::from_str("-1").is_err());
+        assert!(Period::from_str("@unknown").is_err());
     }
 }
