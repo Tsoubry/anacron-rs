@@ -36,7 +36,7 @@ fn build_path(spooldir: &str, ident: &str) -> PathBuf {
 }
 
 fn path_to_rc_str(path: &Path) -> Rc<str> {
-    path.to_str().map(Rc::<str>::from).unwrap_or_default()
+    path.to_str().map_or_default(Rc::<str>::from)
 }
 
 pub fn open_timestamp_file(spooldir: &str, ident: Rc<str>) -> ProcessResult<OwnedFd> {

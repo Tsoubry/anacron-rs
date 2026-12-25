@@ -7,7 +7,7 @@ license = "GPL-2.0-only"
 name = "anacron-rs"
 readme = "README.md"
 repository = "https://github.com/Tsoubry/anacron-rs"
-rust-version = "1.95"
+rust-version = "1.101"
 version = "1.0.0"
 
 [dependencies]
@@ -46,6 +46,7 @@ lto = true
 opt-level = "z"
 panic = "unwind"
 strip = true
+trim-paths = "object"
 
 [lints.rust]
 arithmetic_overflow = "deny"
